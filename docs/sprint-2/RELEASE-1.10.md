@@ -2,8 +2,10 @@
 
 > **1.10.1 / 0.10.1 (26 y 27-nov):** arreglos del modo enseñanza, colores vivos y velocidad (ver
 > PROGRESO.md, "Arreglos del modo enseñanza" y "Colores vivos y velocidad").
-> - **Una migración:** `20261127100000-performance-indexes` (12 índices; la app la aplica sola al
->   arrancar, en segundos). No hay seeders ni variables nuevas.
+> - **Una migración y un seeder**, que la app aplica sola al arrancar, en segundos:
+>   - `20261127100000-performance-indexes` (12 índices);
+>   - el seeder `20261129100000-seed-invoice-not-obtained-resources` (permiso "No se consiguió la factura").
+>   - No hay variables nuevas.
 > - **Una librería nueva en el servidor:** `compression` (comprime las respuestas). Hostinger la instala
 >   sola desde el lockfile.
 > - Se sube igual que abajo: zip en hPanel y reiniciar.

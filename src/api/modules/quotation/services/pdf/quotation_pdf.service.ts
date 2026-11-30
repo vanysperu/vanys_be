@@ -1,7 +1,7 @@
 import { Document, Image, Page, StyleSheet, Text, View, renderToBuffer } from "@react-pdf/renderer";
 import { createElement } from "react";
 import { DataBase } from "../../../../../database";
-import { pdfCompanyHeader, pdfMoney, PDF_BASE_STYLES, registerPdfFonts } from "../../../../../core/pdf/pdf_shared";
+import { pdfCompanyHeader, pdfMoney, PDF_BASE_STYLES, registerPdfFonts, SYSTEM_CREDIT } from "../../../../../core/pdf/pdf_shared";
 import { loadCompanyAssetDataUri } from "../../../uploads/services/find/company_asset.service";
 import {
   formatDateOnlyEsPe,
@@ -512,7 +512,12 @@ const QuotationDocument = (props: { data: QuotationPdfData }) => {
           ),
         );
       })(),
-      createElement(Text, { style: styles.footer, fixed: true }, `Generado el ${formatInstantDateTimeEsPe(new Date())}`),
+      // Pie de cada página: fecha y el crédito del sistema (29-nov).
+      createElement(
+        Text,
+        { style: styles.footer, fixed: true },
+        `Generado el ${formatInstantDateTimeEsPe(new Date())} · ${SYSTEM_CREDIT}`
+      ),
     ),
   );
 };

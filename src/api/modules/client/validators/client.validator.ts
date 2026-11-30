@@ -1,11 +1,11 @@
 import { body, param, CustomValidator } from "express-validator";
 import { DataBase } from "../../../../database";
 import { assertDocumentNumberMatchesType, DOCUMENT_TYPE_RULES } from "../../../../core/validators/documentType.validator";
+import { optionalPeruPhoneRule } from "../../../../core/validators/phone.validator";
 
 // Mismas reglas que el frontend (grulla_fe: client.schema.ts) — nunca se
 // confía solo en la validación del cliente (CLAUDE.md sección 12).
 const NAME_REGEX = /^[A-Za-zÀ-ÖØ-öø-ÿ\s'.-]+$/;
-const PHONE_REGEX = /^\d{6,9}$/;
 
 // El tipo y número de documento del cliente van siempre juntos (o ninguno
 // de los dos: un cliente puede no tener documento cargado) — antes
@@ -108,10 +108,8 @@ export const createClientValidator = [
     .bail()
     .custom(assertUniqueClientField("email", "email"))
     .bail(),
-  body("phone")
-    .optional({ values: "falsy" })
-    .matches(PHONE_REGEX)
-    .withMessage("El teléfono debe tener entre 6 y 9 dígitos, solo números"),
+  // Celular de 9 dígitos; lo pegado con espacios o +51 se limpia (29-nov).
+  optionalPeruPhoneRule("phone"),
   body("address").optional({ values: "null" }).isString().isLength({ max: 255 }).withMessage("Máximo 255 caracteres"),
 ];
 
@@ -155,10 +153,8 @@ export const updateClientValidator = [
     .bail()
     .custom(assertUniqueClientField("email", "email"))
     .bail(),
-  body("phone")
-    .optional({ values: "falsy" })
-    .matches(PHONE_REGEX)
-    .withMessage("El teléfono debe tener entre 6 y 9 dígitos, solo números"),
+  // Celular de 9 dígitos; lo pegado con espacios o +51 se limpia (29-nov).
+  optionalPeruPhoneRule("phone"),
   body("address").optional({ values: "null" }).isString().isLength({ max: 255 }).withMessage("Máximo 255 caracteres"),
 ];
 

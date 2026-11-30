@@ -655,6 +655,35 @@ Pendientes que se dejaron a propósito:
 - Filtros de fecha con `CONVERT_TZ` que no usan índice (Estadísticas, Facturas, Por cobrar).
 - Borrar tokens vencidos.
 
+## Pedidos del 29-nov — en 1.10.1 / 0.10.1 (rama `fix/aprender-guias`)
+
+- **iPhone/iPad sin zoom al tocar un campo.** En pantallas táctiles los campos van a 16 px; Safari ya no se
+  acerca. En computadora, igual que antes.
+- **Celular pegado desde WhatsApp.** Se limpian espacios, guiones y "+51", y queda en exactamente 9 dígitos:
+  clientes, usuarios, proveedores, préstamos, Yape/Plin y el panel de WhatsApp.
+  - El `maxLength` de los campos cortaba lo pegado ANTES de limpiarlo ("987 654 3"). Por eso en producción
+    hay 15 teléfonos de clientes guardados incompletos: 7 en Grulla Azul y 8 en BEQ Partners. Al editarlos,
+    el sistema pide los 9 dígitos.
+  - Backend: `core/validators/phone.validator.ts` (`optionalPeruPhoneRule`). El pedido de la web sigue
+    aceptando de 6 a 9 dígitos.
+- **Descuento de 100 % y "queda en S/ 0.00".** Un producto puede ir gratis.
+- **Crédito "Sistema desarrollado por Grulla Azul EIRL / Vanys".** Va al final del mensaje al compartir la
+  cotización (WhatsApp, PDF y correo) y en el pie de cada página de su PDF.
+- **"No se consiguió la factura":**
+  - en la bandeja "Compras sin factura", para una compra;
+  - en una factura de compra con "Falta subir", para toda la factura.
+  - Las compras pasan a "No lleva factura" y dejan de sumar al IGV de compras. La factura sin archivo se borra.
+  - Con archivo no se permite.
+  - Queda en el historial de la cotización.
+  - Permisos: seeder `20261129100000` (los recibe quien tiene `invoice.link.button`, Gestor incluido).
+- **Modo enseñanza.** Si el paso esperaba que se abriera una ventana y se toca algo adentro, el clic vale
+  y el paso avanza. Antes un toque muy rápido quedaba bloqueado.
+
+Validación:
+- jest: 78/78 suites (720 pruebas) y luego las 5 de facturas (34 pruebas, 3 nuevas).
+- E2E completo: 61/61.
+- `grulla_s2_dev` ya tiene el seeder 20261129100000.
+
 ## Para revisar con el usuario
 
 - Motivos por caso (confirmar con el contador): la precarga usa 01 desde una cotización y 04 desde

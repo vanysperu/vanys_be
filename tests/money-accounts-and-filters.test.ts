@@ -272,19 +272,23 @@ describe("Cuentas de dinero, precios de técnica y filtros", () => {
     });
   });
 
-  describe("Teléfono de cliente: entre 6 y 9 dígitos", () => {
+  // 29-nov: exactamente 9 dígitos, y lo copiado desde WhatsApp se limpia.
+  describe("Teléfono de cliente: celular de 9 dígitos", () => {
     it.each([
-      ["12345", 400],
-      ["1234567890", 400],
-      ["123456", 201],
-      ["987654321", 201],
-    ])("teléfono %s → %i", async (phone, expected) => {
+      ["12345", 400, null],
+      ["123456", 400, null],
+      ["1234567890", 400, null],
+      ["987654321", 201, "987654321"],
+      ["987 654 321", 201, "987654321"],
+      ["+51 987 654 321", 201, "987654321"],
+    ])("teléfono %s → %i", async (phone, expected, stored) => {
       const res = await authedRequest(token).post("/client/create", {
         company_id: companyId,
         name: `Phone${wordStamp()}`,
         phone,
       });
       expect(res.status).toBe(expected);
+      if (stored) expect(res.body.data.phone).toBe(stored);
     });
   });
 

@@ -1,5 +1,7 @@
 import { body, param, query } from "express-validator";
 
+import { optionalPeruPhoneRule } from "../../../../core/validators/phone.validator";
+
 const idParam = param("id").isInt({ min: 1 }).withMessage("El proveedor no es válido").toInt();
 
 const optionalText = (field: string, max: number, label: string) =>
@@ -22,10 +24,8 @@ const supplierBody = [
     .withMessage("El número de documento solo admite letras, números y guiones (máximo 20)"),
   optionalText("trade_name", 200, "El nombre comercial"),
   body("email").optional({ values: "falsy" }).isEmail().withMessage("El correo no es válido").isLength({ max: 150 }),
-  body("phone")
-    .optional({ values: "falsy" })
-    .matches(/^\+?[0-9 ]{6,20}$/)
-    .withMessage("El teléfono solo admite números (y + al inicio)"),
+  // Celular de 9 dígitos; lo pegado con espacios o +51 se limpia (29-nov; antes 6 a 20 con espacios).
+  optionalPeruPhoneRule("phone"),
   optionalText("address", 255, "La dirección"),
   body("is_carrier").optional().isBoolean().withMessage("Indica si es transportista").toBoolean(),
   optionalText("mtc_registration", 30, "El registro MTC"),

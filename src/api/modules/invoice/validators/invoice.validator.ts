@@ -68,3 +68,8 @@ export const removeInvoicePurchaseValidator = [
   ...invoiceIdValidator,
   body("purchase_id").isInt({ gt: 0 }).withMessage("La compra no es válida").toInt(),
 ];
+
+// "No se consiguió la factura" de una compra de la bandeja (29-nov).
+export const purchaseNotObtainedValidator = [
+  param("purchaseId").isInt({ gt: 0 }).withMessage("La compra no es válida").toInt(),
+];

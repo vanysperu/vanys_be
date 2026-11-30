@@ -98,7 +98,7 @@ describe("Cotización: descuentos por producto", () => {
     expect(Number(total)).toBe(302);
   });
 
-  it("rechaza un precio final mayor o igual al de lista y un % de 100", async () => {
+  it("rechaza un precio final mayor o igual al de lista y un % de más de 100", async () => {
     const base = { company_id: ctx.companyId, business_unit_id: ctx.storeId, client_id: clientId };
     const higher = await admin().post("/quotation/create", {
       ...base,
@@ -106,16 +106,35 @@ describe("Cotización: descuentos por producto", () => {
     });
     expect(higher.status).toBe(400);
     expect(higher.body.code).toBe("INVALID_DISCOUNT");
-    const full = await admin().post("/quotation/create", {
+    const overFull = await admin().post("/quotation/create", {
       ...base,
-      items: [{ product_id: poloId, quantity: 1, pricing_mode: "unit", discount_type: "percent", discount_value: 100 }],
+      items: [{ product_id: poloId, quantity: 1, pricing_mode: "unit", discount_type: "percent", discount_value: 101 }],
     });
-    expect(full.status).toBe(400);
+    expect(overFull.status).toBe(400);
     const missing = await admin().post("/quotation/create", {
       ...base,
       items: [{ product_id: poloId, quantity: 1, pricing_mode: "unit", discount_type: "percent" }],
     });
     expect(missing.status).toBe(400);
+  });
+
+  // Pedido del usuario (29-nov): "no permite dar el 100 de descuento".
+  it("acepta 100% y 'queda en S/ 0.00': el producto va gratis", async () => {
+    const base = { company_id: ctx.companyId, business_unit_id: ctx.storeId, client_id: clientId };
+    for (const discount of [
+      { discount_type: "percent", discount_value: 100 },
+      { discount_type: "final_price", discount_value: 0 },
+    ]) {
+      const res = await admin().post("/quotation/create", {
+        ...base,
+        items: [{ product_id: poloId, quantity: 2, pricing_mode: "unit", ...discount }],
+      });
+      expect(res.status).toBe(201);
+      const created = await admin().get(`/quotation/find/${res.body.data.id}`);
+      const item = created.body.data.items[0];
+      expect(Number(item.unit_price)).toBe(0);
+      expect(Number(item.list_unit_price)).toBeGreaterThan(0);
+    }
   });
 
   itWithPdfText("el PDF muestra precio de lista, descuento y el ahorro total", async () => {
@@ -132,6 +151,8 @@ describe("Cotización: descuentos por producto", () => {
     const text = pdfText(res.body as Buffer);
     expect(text).toContain("P. lista");
     expect(text).toContain("Desc.");
+    // Pie con el crédito del sistema (pedido del usuario, 29-nov).
+    expect(text).toContain("Grulla Azul EIRL / Vanys");
     // pdftotext escribe el signo "−" como "-": se aceptan los dos.
     expect(text).toMatch(/[-−]20%/);
     expect(text).toMatch(/[-−]S\/ 7\.00/);

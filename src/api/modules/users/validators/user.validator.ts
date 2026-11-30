@@ -3,6 +3,7 @@ import { custom } from "joi";
 import moment from "moment";
 import { DataBase } from "../../../../database";
 import { assertDocumentNumberMatchesType } from "../../../../core/validators/documentType.validator";
+import { optionalPeruPhoneRule } from "../../../../core/validators/phone.validator";
 
 // Nombre propio: solo letras/acentos/espacios/guiones — mismo criterio que
 // clients (client.validator.ts) para todo campo que sea semánticamente un
@@ -170,15 +171,8 @@ export const createUserDtoValidator = [
     .custom(validateDateOfBirth)
     .bail(),
 
-  // Teléfono (opcional: un string vacío del frontend no debe forzar el regex)
-  body("phone_number")
-    .optional({ values: "falsy" })
-    .isString()
-    .withMessage("El número de teléfono debe ser texto.")
-    .bail()
-    .matches(/^[0-9]{6,9}$/)
-    .withMessage("El número de teléfono debe contener solo dígitos (6 a 9 caracteres).")
-    .bail(),
+  // Teléfono (opcional): celular de 9 dígitos; lo pegado con espacios o +51 se limpia (29-nov).
+  optionalPeruPhoneRule("phone_number").bail(),
 
   // Dirección
   body("address")
@@ -358,15 +352,8 @@ export const updateUserDtoValidator = [
     .custom(validateDateOfBirth)
     .bail(),
 
-  // Teléfono (opcional: un string vacío del frontend no debe forzar el regex)
-  body("phone_number")
-    .optional({ values: "falsy" })
-    .isString()
-    .withMessage("El número de teléfono debe ser texto.")
-    .bail()
-    .matches(/^[0-9]{6,9}$/)
-    .withMessage("El número de teléfono debe contener solo dígitos (6 a 9 caracteres).")
-    .bail(),
+  // Teléfono (opcional): celular de 9 dígitos; lo pegado con espacios o +51 se limpia (29-nov).
+  optionalPeruPhoneRule("phone_number").bail(),
 
   // Dirección
   body("address")

@@ -8,6 +8,7 @@ import {
   listInvoicesValidator,
   pendingPurchasesValidator,
   purchaseCandidatesValidator,
+  purchaseNotObtainedValidator,
   removeInvoicePurchaseValidator,
   updateInvoiceDetailsValidator,
 } from "../validators/invoice.validator";
@@ -22,6 +23,8 @@ import { removeInvoicePurchaseController } from "../controllers/remove_purchase.
 import { updateInvoiceDetailsController } from "../controllers/update_details.controller";
 import { optionalInvoiceFile } from "../controllers/optional_file";
 import { exportInvoicesController } from "../controllers/export.controller";
+import { markPurchaseInvoiceNotObtainedController } from "../controllers/purchase_not_obtained.controller";
+import { markInvoiceNotObtainedController } from "../controllers/invoice_not_obtained.controller";
 
 // Facturas (módulo RBAC `invoice`, ver README.md). Las facturas se crean al
 // registrar una compra o al cerrar una cotización; acá se listan, se les sube
@@ -40,6 +43,16 @@ router.get("/purchase-candidates", verifyAccess, purchaseCandidatesValidator, al
 router.get("/pending-purchases", verifyAccess, paginationValidator, pendingPurchasesValidator, allValidator, listPendingPurchasesController);
 router.post("/link-purchases", verifyAccess, optionalInvoiceFile, linkPurchasesValidator, allValidator, linkPurchasesController);
 router.put("/:id/remove-purchase", verifyAccess, removeInvoicePurchaseValidator, allValidator, removeInvoicePurchaseController);
+// "No se consiguió la factura" (29-nov): una compra de la bandeja, o una
+// factura sin archivo con todas sus compras. Dejan de contar para el IGV.
+router.put(
+  "/pending-purchases/:purchaseId/not-obtained",
+  verifyAccess,
+  purchaseNotObtainedValidator,
+  allValidator,
+  markPurchaseInvoiceNotObtainedController
+);
+router.put("/:id/not-obtained", verifyAccess, invoiceIdValidator, allValidator, markInvoiceNotObtainedController);
 router.put("/:id/details", verifyAccess, updateInvoiceDetailsValidator, allValidator, updateInvoiceDetailsController);
 router.post("/:id/file", verifyAccess, invoiceIdValidator, allValidator, uploadInvoiceFileController);
 router.get("/:id/file", verifyAccess, invoiceIdValidator, allValidator, getInvoiceFileController);

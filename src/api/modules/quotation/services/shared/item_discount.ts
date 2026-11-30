@@ -33,18 +33,21 @@ export function applyItemDiscount(listUnitPrice: number, input: ItemDiscountInpu
   if (!type) return { unit_price: listUnitPrice, list_unit_price: null, discount_type: null, discount_value: null };
 
   const value = Number(input.discount_value);
-  if (!Number.isFinite(value) || value <= 0) {
+  if (!Number.isFinite(value) || value < 0) {
     throw invalidDiscount(`Indica el descuento de "${productName}"`);
   }
 
+  // Hasta 100 % (pedido del usuario, 29-nov: "no permite dar el 100 de
+  // descuento"): un producto puede ir gratis, y queda en S/ 0.00.
   if (type === "percent") {
-    if (value >= 100) throw invalidDiscount(`El descuento de "${productName}" debe ser menor a 100%`);
+    if (value <= 0) throw invalidDiscount(`Indica el descuento de "${productName}"`);
+    if (value > 100) throw invalidDiscount(`El descuento de "${productName}" no puede pasar de 100%`);
     const unitPrice = roundMoney(listUnitPrice * (1 - value / 100));
-    if (unitPrice <= 0) throw invalidDiscount(`Con ese descuento "${productName}" quedaría en S/ 0.00`);
     return { unit_price: unitPrice, list_unit_price: listUnitPrice, discount_type: type, discount_value: roundMoney(value) };
   }
 
-  // final_price: "que quede en S/ X" por unidad. Tiene que ser una rebaja real.
+  // final_price: "que quede en S/ X" por unidad (S/ 0.00 = gratis). Tiene que
+  // ser una rebaja real.
   const finalPrice = roundMoney(value);
   if (finalPrice >= listUnitPrice) {
     throw invalidDiscount(

@@ -72,6 +72,11 @@ export const PDF_BASE_STYLES = {
   footer: { position: "absolute", bottom: 24, left: 32, right: 32, fontSize: 7.5, color: "#8A8F9C", textAlign: "center" },
 } as const;
 
+// Crédito del sistema en el pie de la cotización (pedido del usuario, 29-nov:
+// "que sepa que es un sistema desarrollado por nosotros"). Mismo texto que el
+// frontend agrega al compartirla (grulla_fe: lib/branding.ts).
+export const SYSTEM_CREDIT = "Sistema desarrollado por Grulla Azul EIRL / Vanys";
+
 export interface PdfCompanyInfo {
   business_name?: string | null;
   ruc?: string | null;

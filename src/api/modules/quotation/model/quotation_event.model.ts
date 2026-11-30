@@ -31,6 +31,8 @@ export type QuotationEventAction =
   // (Sprint 2, ítem 3): no mueve dinero, no es una corrección.
   | "purchase_invoice_linked"
   | "purchase_invoice_unlinked"
+  // "No se consiguió la factura" de una compra o de una factura sin archivo (29-nov).
+  | "purchase_invoice_not_obtained"
   // Guía de remisión de la cotización registrada o anulada (Sprint 2, ítem 1).
   | "dispatch_guide_registered"
   | "dispatch_guide_voided"

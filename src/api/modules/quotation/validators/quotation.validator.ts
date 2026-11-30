@@ -60,15 +60,19 @@ const quotationItemsRules = [
     .optional({ values: "null" })
     .isIn(QUOTATION_ITEM_DISCOUNT_TYPES)
     .withMessage("El tipo de descuento no es válido"),
+  // 0 vale solo para "queda en S/ 0.00" (gratis); el % tiene que ser mayor a 0.
   body("items.*.discount_value")
     .optional({ values: "null" })
-    .isFloat({ gt: 0, max: 99999999.99 })
-    .withMessage("El descuento debe ser un número mayor a 0"),
+    .isFloat({ min: 0, max: 99999999.99 })
+    .withMessage("El descuento debe ser un número de 0 o más"),
   body("items").custom((items: Array<{ discount_type?: string | null; discount_value?: number | null }>) => {
     const missingValue = items.find((item) => item.discount_type && item.discount_value == null);
     if (missingValue) throw new Error("Indica el valor del descuento");
-    const tooHigh = items.find((item) => item.discount_type === "percent" && Number(item.discount_value) >= 100);
-    if (tooHigh) throw new Error("El descuento por porcentaje debe ser menor a 100%");
+    const percentOutOfRange = items.find(
+      (item) => item.discount_type === "percent" && (Number(item.discount_value) <= 0 || Number(item.discount_value) > 100)
+    );
+    // Hasta 100 % (pedido del usuario, 29-nov): el producto puede ir gratis.
+    if (percentOutOfRange) throw new Error("El descuento por porcentaje debe ser de más de 0% y hasta 100%");
     return true;
   }),
   // "custom" además necesita un precio propio del item; los demás modos lo

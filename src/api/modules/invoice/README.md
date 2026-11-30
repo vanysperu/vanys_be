@@ -29,6 +29,14 @@ foto o PDF, y una lista de las que **faltan subir**.
 | POST   | /api/invoice/link-purchases  | UNA factura para varias compras (nueva con sus datos, o `invoice_id` ya registrada); JSON o multipart con `file` opcional | invoice.link.button |
 | PUT    | /api/invoice/:id/remove-purchase | quitar una compra (vuelve a la bandeja) | invoice.removePurchase.button |
 | PUT    | /api/invoice/:id/details     | proveedor, serie-número, fecha de emisión, moneda y total | invoice.details.button |
+| PUT    | /api/invoice/pending-purchases/:purchaseId/not-obtained | "No se consiguió la factura" de una compra de la bandeja: pasa a "No lleva factura" (29-nov) | invoice.purchaseNotObtained.button |
+| PUT    | /api/invoice/:id/not-obtained | "No se consiguió la factura" de una factura de compra SIN archivo: se borra y sus compras pasan a "No lleva factura", así dejan de sumar al IGV de compras (29-nov) | invoice.notObtained.button |
+
+"No se consiguió la factura" (pedido del usuario, 29-nov):
+- No hay estado nuevo: la compra queda en `not_required`.
+- El motivo queda en el historial de la cotización (`purchase_invoice_not_obtained`).
+- Si la factura aparece después, se registra desde la bandeja con "Ver también las que no llevan factura".
+- Una factura con archivo no se puede marcar así, porque el documento existe.
 
 Las facturas se **crean** en otros flujos:
 - `POST /purchase-order/item/:itemId/purchases` con `has_invoice: true` → factura de
@@ -59,6 +67,9 @@ de la factura.
 - `invoice.file.upload.button`, `invoice.file.view.button`, `invoice.drive.retry.button`
 - `invoice.link.button` ("Registrar factura" en la bandeja, "Vincular factura" en cada compra, "Agregar compras" en la factura)
 - `invoice.removePurchase.button` ("Quitar compra"), `invoice.details.button` (datos de la factura)
+- `invoice.purchaseNotObtained.button` (bandeja) y `invoice.notObtained.button` (factura con "Falta
+  subir"): "No se consiguió la factura" (29-nov). Los recibe quien tiene `invoice.link.button`
+  (seeder `20261129100000`).
 
 ## Reglas de negocio propias del módulo
 - **Una factura, varias compras** (pedido explícito del usuario: "en una factura
