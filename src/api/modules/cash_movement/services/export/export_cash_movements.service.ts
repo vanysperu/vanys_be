@@ -5,7 +5,7 @@ import { loadGeneralVariableNames } from "../../../../../core/excel/excel_labels
 import { CashFlowSource, CashMovementListFilter, getCashMovementsList } from "../find/cash_movement.service";
 
 // De dónde sale cada fila de Caja, en palabras (mismo criterio que la pantalla).
-const SOURCE_LABEL: Record<CashFlowSource, string> = {
+export const SOURCE_LABEL: Record<CashFlowSource, string> = {
   manual: "Movimiento manual",
   quotation_payment: "Cobro de cotización",
   quotation_expense: "Gasto o compra de cotización",

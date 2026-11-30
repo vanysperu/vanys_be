@@ -1,10 +1,11 @@
 # Release 1.10.0 — cómo subirlo a producción
 
-> **1.10.1 / 0.10.1 (26 y 27-nov):** arreglos del modo enseñanza, colores vivos y velocidad (ver
-> PROGRESO.md, "Arreglos del modo enseñanza" y "Colores vivos y velocidad").
-> - **Una migración y un seeder**, que la app aplica sola al arrancar, en segundos:
+> **1.10.1 / 0.10.1 (26 al 30-nov):** arreglos del modo enseñanza, colores vivos y velocidad, y los pedidos
+> del 29 y 30-nov (ver PROGRESO.md).
+> - **Una migración y dos seeders**, que la app aplica sola al arrancar, en segundos:
 >   - `20261127100000-performance-indexes` (12 índices);
->   - el seeder `20261129100000-seed-invoice-not-obtained-resources` (permiso "No se consiguió la factura").
+>   - el seeder `20261129100000-seed-invoice-not-obtained-resources` (permiso "No se consiguió la factura");
+>   - el seeder `20261130100000-seed-account-statement-resource` (permiso "Estado de cuenta en Excel").
 >   - No hay variables nuevas.
 > - **Una librería nueva en el servidor:** `compression` (comprime las respuestas). Hostinger la instala
 >   sola desde el lockfile.

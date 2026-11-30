@@ -111,3 +111,14 @@ export const monthSummaryValidator = [
     .withMessage("El mes debe tener el formato YYYY-MM"),
   query("companyId").optional({ values: "falsy" }).isInt({ gt: 0 }).withMessage("Empresa inválida"),
 ];
+
+// Estado de cuenta en Excel (30-nov): una cuenta (id o "cash" = Efectivo) y un
+// rango de fechas obligatorio.
+export const accountStatementValidator = [
+  query("paymentAccountId")
+    .custom((value: unknown) => value === "cash" || (typeof value === "string" && /^\d+$/.test(value) && Number(value) > 0))
+    .withMessage("Elige la cuenta"),
+  query("dateFrom").matches(/^\d{4}-\d{2}-\d{2}$/).withMessage("Elige la fecha desde"),
+  query("dateTo").matches(/^\d{4}-\d{2}-\d{2}$/).withMessage("Elige la fecha hasta"),
+  query("companyId").optional({ values: "falsy" }).isInt({ gt: 0 }).withMessage("Empresa inválida"),
+];

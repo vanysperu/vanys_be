@@ -684,6 +684,29 @@ Validación:
 - E2E completo: 61/61.
 - `grulla_s2_dev` ya tiene el seeder 20261129100000.
 
+## Pedidos del 30-nov — en 1.10.1 / 0.10.1 (rama `fix/aprender-guias`)
+
+- **Cotizaciones en modo lista (también en el Panel principal).**
+  - Solo aparecen los estados que tienen cotizaciones; ya no queda "Sin cotizaciones en este estado".
+  - El navegador recuerda qué estado está plegado o abierto (`localStorage` `quotations_list_open_groups`,
+    hook `usePersistentFlags`).
+  - "Rechazada" y "Vencida" arrancan plegadas hasta que el usuario las abra.
+- **Estado de cuenta en Excel.** En Caja → "Saldos de caja", cada cuenta (banco, Yape, Plin, Efectivo) tiene
+  el botón "Estado de cuenta". Se eligen las fechas (por defecto, el mes en curso) y baja el Excel:
+  - saldo al inicio del rango;
+  - cada movimiento en orden de fecha, con entrada, salida y el saldo después de él;
+  - totales y saldo final, y una hoja "Resumen".
+  - El saldo sale del saldo inicial de Cierres de caja; el final hasta hoy es el mismo que "Saldos de caja".
+  - Endpoint `GET /cash-movement/account-statement/export`. Permiso: seeder `20261130100000` (recurso 374),
+    para quien ya ve los saldos de caja (administradores).
+
+Validación:
+- jest nuevo `account-statement.test.ts` 6/6 (saldo inicial, saldo por fila, rango antes del saldo inicial,
+  Efectivo, validaciones, Gestor 403) y `excel-export.test.ts` 8/8.
+- E2E completo con dos pasos nuevos: el Excel del estado de cuenta (paso 18) y la lista por estados que
+  recuerda lo plegado (21b).
+- `grulla_s2_dev` ya tiene el seeder 20261130100000.
+
 ## Para revisar con el usuario
 
 - Motivos por caso (confirmar con el contador): la precarga usa 01 desde una cotización y 04 desde

@@ -20,6 +20,7 @@
 ## Botones/acciones vinculadas
 - cash_movement.create.button
 - cash_movement.disable.button
+- cash_movement.accountStatement.export.button (estado de cuenta en Excel, 30-nov; ver al final)
 - cash_movement.transfer.create.button / .update.button / .disable.button y
   cash_movement.transfer.list.endpoint (transferencias entre cuentas, ver
   [`cash_transfer`](../cash_transfer/README.md))
@@ -253,3 +254,22 @@ para varios meses en una sola tanda de consultas agrupadas:
 - La salida del préstamo y, de cada cobro, el capital y el interés como filas separadas (`loan.part`).
 - El capital va a `transfers` en el resumen (no es ingreso ni egreso: los cierres siguen cuadrando); el
   interés es ingreso (también en el resultado del mes y en Estadísticas). No se corrigen desde Caja.
+
+## Estado de cuenta en Excel (pedido del 30-nov-2026)
+
+| Método | Ruta                                       | Acción                                         | Recurso RBAC                                   |
+|--------|--------------------------------------------|------------------------------------------------|------------------------------------------------|
+| GET    | /cash-movement/account-statement/export?paymentAccountId=<id\|cash>&dateFrom=&dateTo= | movimientos de UNA cuenta en un rango, con saldos | cash_movement.accountStatement.export.button |
+
+- Botón "Estado de cuenta" en cada tarjeta de "Saldos de caja" (vista `cash_movement.list`). Seeder
+  `20261130100000-seed-account-statement-resource.js` (recurso 374), se da a los roles que ya tienen
+  `cash_closing.balances.button` (los administradores): el saldo de una cuenta es de toda la empresa, no de una
+  tienda. El Super Administrador manda `companyId`.
+- Saldo inicial del rango = saldo inicial declarado en Cierres de caja (al día de inicio) + los movimientos
+  desde ese día hasta el anterior a `dateFrom`. Si el rango empieza antes del inicio, se descuenta lo que pasó
+  entre medio. Sin saldo inicial configurado, parte de 0 y lo avisa en la hoja "Resumen".
+- Cada fila (en orden de fecha) trae entrada, salida y el saldo después de ella, con el mismo criterio que el
+  resumen de Caja: lo que pagó un trabajador con su plata aparece, pero no mueve la cuenta. El saldo final hasta
+  hoy es el mismo que muestra "Saldos de caja". Tope de 20 000 filas, como los demás Excel.
+- Errores: 400 `INVALID_RANGE` (desde > hasta), 404 `ACCOUNT_NOT_FOUND` (la cuenta no es de la empresa),
+  400 `COMPANY_REQUIRED` (Super Administrador sin empresa).
