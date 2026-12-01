@@ -6,6 +6,7 @@ import { retryPendingDriveCopies } from "../../invoice/services/shared/drive_cop
 import { dispatchPendingEmails } from "../../email/services/outbox/dispatch.service";
 import { refreshDueStockSources } from "../../supplier_stock/services/jobs/refresh_due_sources.job";
 import { notifyExpiringLots } from "../../inventory/services/jobs/expiring_lots.job";
+import { notifyExpiringQuotations } from "../../quotation/services/jobs/notifyExpiringQuotations.job";
 
 // Corre una tarea sin que su error frene a las demás.
 const safely = async <T>(name: string, task: () => Promise<T>): Promise<T | { error: string }> => {
@@ -30,5 +31,8 @@ export const jobsTickController = asyncHandler(async (_req: Request, res: Respon
   const supplierStock = await safely("supplier-stock", refreshDueStockSources);
   // Inventario (Sprint 2, ítem 2): aviso de lotes por vencer (una vez por día).
   const expiringLots = await safely("expiring-lots", notifyExpiringLots);
-  ok(res, 200, { emails, expiredQuotations, driveCopies, supplierStock, expiringLots }, "Tareas programadas ejecutadas");
+  // Aviso "hoy es el último día" de las cotizaciones (30-nov), en las empresas
+  // que lo prendieron. Desde las 8 a. m. de Lima, una vez por cotización.
+  const expiringQuotations = await safely("expiring-quotations", () => notifyExpiringQuotations());
+  ok(res, 200, { emails, expiredQuotations, driveCopies, supplierStock, expiringLots, expiringQuotations }, "Tareas programadas ejecutadas");
 });

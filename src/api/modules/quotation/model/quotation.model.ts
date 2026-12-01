@@ -80,6 +80,9 @@ export interface QuotationAttributes {
   includes_igv: boolean;
   notes: string | null;
   valid_until: string | null;
+  // Para qué valid_until ya se mandó el aviso "hoy es el último día" (30-nov):
+  // si la vigencia cambia se puede volver a avisar, nunca dos veces la misma fecha.
+  expiry_alert_sent_for?: string | null;
   // El cliente vinculado (client_id) NUNCA cambia — es quien queda en el
   // historial/reportes del sistema. Estos dos campos son solo lo que se
   // IMPRIME en el PDF cuando el cliente pide que la cotización salga a
@@ -129,6 +132,7 @@ export function QuotationFactory(sequelize: Sequelize): QuotationStatic {
       includes_igv: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: false },
       notes: { type: DataTypes.TEXT, allowNull: true },
       valid_until: { type: DataTypes.DATEONLY, allowNull: true },
+      expiry_alert_sent_for: { type: DataTypes.DATEONLY, allowNull: true },
       billing_name: { type: DataTypes.STRING(255), allowNull: true },
       billing_document_number: { type: DataTypes.STRING(20), allowNull: true },
       production_days: { type: DataTypes.INTEGER, allowNull: true },

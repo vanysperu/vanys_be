@@ -62,6 +62,9 @@ import {
   sendQuotationEmailValidator,
   setPublicLinkEnabledValidator,
 } from "../validators/share.validator";
+import { getQuotationSettingsController } from "../controllers/settings/get_settings.controller";
+import { updateQuotationSettingsController } from "../controllers/settings/update_settings.controller";
+import { getQuotationSettingsValidator, updateQuotationSettingsValidator } from "../validators/settings.validator";
 
 export const router: Router = Router();
 
@@ -69,6 +72,10 @@ router.get("/list", verifyAccess, paginationValidator, allValidator, listQuotati
 // Reporte en Excel con los mismos filtros del listado (21-nov).
 router.get("/export", verifyAccess, allValidator, exportQuotationsController);
 router.get("/board", verifyAccess, quotationBoardValidator, allValidator, quotationBoardController);
+// Vigencia de las cotizaciones y aviso del último día, por empresa (30-nov).
+// Se edita en Documentos de la empresa; solo administradores.
+router.get("/settings", verifyAccess, getQuotationSettingsValidator, allValidator, getQuotationSettingsController);
+router.put("/settings", verifyAccess, updateQuotationSettingsValidator, allValidator, updateQuotationSettingsController);
 // Gastos manuales: corregir / anular-restaurar / historial. Rutas de 3
 // segmentos que empiezan con "expense", así no las tapa ninguna "/:id/...".
 router.get("/expense/find/:id", verifyAccess, quotationExpenseIdValidator, allValidator, findQuotationExpenseController);

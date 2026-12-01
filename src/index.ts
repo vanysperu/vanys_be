@@ -7,6 +7,7 @@ import Server from "./server/index.server";
 import { DataBase } from "./database";
 import { runPendingMigrations, shouldAutoMigrate } from "./database/autoMigrate";
 import { expireOverdueQuotations } from "./api/modules/quotation/services/jobs/expireQuotations.job";
+import { notifyExpiringQuotations } from "./api/modules/quotation/services/jobs/notifyExpiringQuotations.job";
 import { retryPendingDriveCopies } from "./api/modules/invoice/services/shared/drive_copy";
 import { dispatchPendingEmails } from "./api/modules/email/services/outbox/dispatch.service";
 import { formatInstantDateTimeEsPe } from "./utils/dateUtils";
@@ -31,6 +32,13 @@ const runExpireQuotationsJob = () => {
       if (count > 0) console.log(`[jobs] ${count} cotización(es) marcada(s) como vencida(s)`);
     })
     .catch((error) => console.error("[jobs] Error al vencer cotizaciones:", error));
+  // Aviso "hoy es el último día" (30-nov): también lo corre el cron de hPanel
+  // (/internal/jobs/tick); acá queda cubierto aunque el cron no esté configurado.
+  notifyExpiringQuotations()
+    .then((result) => {
+      if (result.notified > 0) console.log(`[jobs] Aviso de vencimiento: ${result.quotations} cotización(es), ${result.notified} persona(s)`);
+    })
+    .catch((error) => console.error("[jobs] Error al avisar cotizaciones por vencer:", error));
 };
 
 let expireJobTimer: NodeJS.Timeout | null = null;

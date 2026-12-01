@@ -771,6 +771,32 @@ Validación:
 - E2E nuevo `quotation-required-fields.spec.ts` con una empresa desechable (no inicia sesión con admin.qa).
 - `tsc` y oxlint de los dos repos sin errores.
 
+## Vigencia de cotizaciones por empresa y aviso del último día — 30-nov (rama `feature/vigencia-cotizaciones`, sale de `main` 1.11.0)
+
+Pedido del usuario: "mejor que sea una configuración por empresa de en cuánto tiempo vence una cotización" y "que
+también puedan activar una alerta de que falta un día para que venza".
+
+- Tarjeta nueva **"Vigencia de las cotizaciones"** en Documentos de la empresa (solo administradores; el Super
+  Administrador elige la empresa): días de vigencia (1 a 365) y el interruptor "Avisar el último día de vigencia".
+  Antes los 5 días solo se podían cambiar creando a mano una fila en Variables Generales.
+- **Al cambiar los días se recalculan las Pendientes sin pagos** (decisión del usuario): su "válida hasta" se corre
+  la diferencia, con evento `validity_changed` en el historial. Antes de guardar se confirma cuánto se alarga o se
+  acorta; al acortar, las que queden con la fecha pasada se vencen en la siguiente vuelta del job.
+- **Aviso**: el último día de vigencia (mañana pasa a Vencida), desde las 8 a. m. de Lima, llega a **todos los que
+  manejan cotizaciones en su tienda** (decisión del usuario) — campana y teléfono —, un solo mensaje por persona y
+  una sola vez por fecha (`quotation.expiry_alert_sent_for`). Lo corren el cron y el job interno de cada hora.
+- `GET/PUT /quotation/settings` (recursos 376 y 377, seeder `20261201110100`, como `document_settings.update.button`).
+  Migración `20261201110000` (columna `expiry_alert_sent_for` + índice `(status, valid_until)`). Aplicadas en
+  `grulla_s2_dev` (la migración probada arriba, abajo y arriba).
+- Detalle en `quotation/README.md` ("Vigencia por empresa y aviso del último día").
+
+Validación:
+- jest nuevo `quotation-validity-settings.test.ts` 6/6 y 26 suites relacionadas (cotizaciones, avisos, push, RBAC,
+  tareas programadas, inventario, documentos), 176 pruebas en verde (1 omitida por diseño), en una instancia aparte
+  (4762) sobre `grulla_s2_dev`.
+- E2E completo 64/64 con el paso nuevo 05b (vigencia a 7 días + aviso, se confirma y persiste).
+- `tsc` y oxlint de los dos repos sin errores nuevos.
+
 ## Para revisar con el usuario
 
 - Motivos por caso (confirmar con el contador): la precarga usa 01 desde una cotización y 04 desde

@@ -417,3 +417,42 @@ corregir pagos; un Gestor recibe 403).
 - `/c/<código>` abre el PDF mismo (el frontend valida el enlace con la vista JSON, que registra "visto",
   y redirige a `/api/public/q/<código>/pdf`). El PDF público aplica las mismas reglas (borrada o
   "Pendiente de cotizar" = 404) y se descarga como `cotizacion-0001.pdf`.
+
+## Vigencia por empresa y aviso del último día (pedido del usuario, 30-nov)
+
+"Mejor que sea una configuración por empresa de en cuánto tiempo vence una cotización" y "que también puedan
+activar una alerta de que falta un día para que venza". Se edita en **Documentos de la empresa** (tarjeta
+"Vigencia de las cotizaciones"); el Super Administrador elige la empresa.
+
+### Endpoints nuevos
+| Método | Ruta                | Acción                                        | Recurso RBAC                       |
+|--------|---------------------|-----------------------------------------------|------------------------------------|
+| GET    | /quotation/settings | días de vigencia y aviso de la empresa        | cotizacion.settings.endpoint       |
+| PUT    | /quotation/settings | cambiarlos (recalcula las Pendientes sin pago) | cotizacion.settings.update.button  |
+
+Seeder `20261201110100`: los reciben los roles con `document_settings.update.button` (administradores; nunca el
+Gestor). Un usuario de empresa siempre opera la suya (si manda otra `company_id`, 403); el Super Administrador
+manda `companyId` / `company_id` (sin ella, 400).
+
+### Vistas y botones vinculados
+- Vista: Documentos de la empresa (`/configuracion/documentos`).
+- cotizacion.settings.update.button — tarjeta "Vigencia de las cotizaciones".
+
+### Reglas
+- Se guarda como antes, en Variables Generales (`quotation_config`): `validity_days` (1 a 365) y `expiry_alert`
+  ("true"/"false") con `company_id` de la empresa. Sin fila propia rige el estándar global (5 días, aviso
+  apagado). Guardar un valor igual al estándar sin tener fila propia no crea nada: la empresa sigue al estándar.
+- **Cambiar los días recalcula las Pendientes sin pagos** (decisión del usuario): su `valid_until` se corre la
+  diferencia de días (de 5 a 10 → +5), así cada una conserva desde cuándo cuenta. Las que tienen pagos no se
+  tocan (nunca se vencen solas). Cada una deja el evento `validity_changed`. Todo en una transacción, con la fila
+  de la empresa bloqueada (dos guardados a la vez no corren la fecha dos veces).
+- La respuesta trae `recalculated` y `now_overdue` (las que quedaron con la fecha pasada al acortar: el job las
+  vence en su siguiente vuelta).
+- **Aviso del último día** (`services/jobs/notifyExpiringQuotations.job.ts`): una Pendiente sin pagos con
+  `valid_until` = hoy pasa mañana a Vencida; hoy, desde las 8 a. m. de Lima, se avisa a **todos los que manejan
+  cotizaciones en su tienda** (decisión del usuario: usuarios activos con `cotizacion.update.button` de esa tienda
+  o sin tienda propia). Un solo mensaje por persona aunque venzan varias: a la campana (recordatorio) y al
+  teléfono (push, a quien lo activó). Lo corren el cron (`/internal/jobs/tick`) y el job interno de cada hora.
+- Se avisa una sola vez por fecha de vigencia (`quotation.expiry_alert_sent_for`, migración `20261201110000`,
+  con índice `(status, valid_until)`): si la vigencia cambia, puede volver a avisar. Evento `expiry_alert_sent`
+  con a cuántas personas llegó. No avisa en empresas de práctica.

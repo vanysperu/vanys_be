@@ -44,7 +44,11 @@ export type QuotationEventAction =
   | "status_forced"
   // Mockups (diseños) subidos o quitados de la cotización (21-nov).
   | "mockup_added"
-  | "mockup_removed";
+  | "mockup_removed"
+  // Vigencia corrida porque la empresa cambió sus días de vigencia, y aviso
+  // "hoy es el último día" enviado al equipo (pedido del usuario, 30-nov).
+  | "validity_changed"
+  | "expiry_alert_sent";
 
 export interface QuotationEventAttributes {
   id: number;
