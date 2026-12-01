@@ -14,6 +14,10 @@ export interface VariableGeneralAttributes {
   // Solo cuentas de pago: false = cuenta interna, no sale en el PDF de la
   // cotización. Se sigue usando para registrar pagos, gastos y Caja.
   show_in_quotation: boolean;
+  // Solo cuentas de pago: true = cuenta de OTRA empresa (otro RUC) que se usó
+  // para cobrar. Lo que entra ahí lo factura esa empresa y no cuenta para el
+  // IGV estimado de esta (ver migración 20261201100000 y period_finance.ts).
+  is_third_party: boolean;
   // NULL = variable global, visible para todas las empresas (ver
   // buildWhere en services/find). Solo is_system puede crear/editar una fila
   // con company_id NULL.
@@ -32,7 +36,7 @@ export interface VariableGeneralPartialAttributes extends Partial<VariableGenera
 // (autoIncrement / defaultValue), por eso son opcionales al crear.
 type VariableGeneralCreationAttributes = Optional<
   VariableGeneralAttributes,
-  "id" | "is_deleted" | "show_in_quotation" | "created_at" | "updated_at"
+  "id" | "is_deleted" | "show_in_quotation" | "is_third_party" | "created_at" | "updated_at"
 >;
 
 export interface VariableGeneralModel
@@ -89,6 +93,11 @@ export function VariableGeneralFactory(sequelize: Sequelize): VariableGeneralSta
         type: DataTypes.BOOLEAN,
         allowNull: false,
         defaultValue: true,
+      },
+      is_third_party: {
+        type: DataTypes.BOOLEAN,
+        allowNull: false,
+        defaultValue: false,
       },
       company_id: {
         type: DataTypes.INTEGER,

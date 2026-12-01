@@ -13,7 +13,18 @@ export async function exportIgvBreakdownService(
   period?: string
 ): Promise<{ period: string; sheets: ExcelSheet[] }> {
   const breakdown = await getIgvBreakdownService(scope, period);
-  const { sales, purchases } = breakdown;
+  const { sales, purchases, third_party: thirdParty } = breakdown;
+  // Lo que pasó por cuentas de otra empresa (30-nov): no entra en la cuenta,
+  // se lista debajo para que se vea por qué. Sin movimientos ahí, no sale.
+  const hasThirdParty = thirdParty.sales_amount > 0 || thirdParty.purchases_amount > 0;
+  const thirdPartyRows: (string | number)[][] = hasThirdParty
+    ? [
+        ["", ""],
+        [`No cuentan (cuentas de otra empresa: ${thirdParty.accounts.join(", ")})`, ""],
+        ["IGV de lo cobrado en esas cuentas (lo factura esa empresa)", thirdParty.sales_igv],
+        ["IGV de las compras de esas ventas o pagadas desde esas cuentas", thirdParty.purchases_igv],
+      ]
+    : [];
   return {
     period: breakdown.period,
     sheets: [
@@ -24,6 +35,7 @@ export async function exportIgvBreakdownService(
           ["IGV de las ventas (cobros del mes)", sales.total_igv],
           ["IGV de las compras con factura (crédito fiscal)", purchases.total_igv],
           [breakdown.igv_balance < 0 ? "Saldo a favor" : "IGV a pagar (estimado)", Math.abs(breakdown.igv_balance)],
+          ...thirdPartyRows,
         ],
       },
       {

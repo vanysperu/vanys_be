@@ -282,3 +282,20 @@ para varios meses en una sola tanda de consultas agrupadas:
   (`IGV_GENERAL_EXPENSES_SQL` en `services/shared/period_finance.ts`); en "¿Cómo se calculó?" sale como "Gasto
   general" (`general_expense: true` en la línea).
 - Anular el egreso borra su factura si no tiene archivo (misma transacción).
+
+## IGV sin las cuentas de otra empresa (pedido del 30-nov-2026)
+- Grulla Azul cobró un tiempo en la cuenta de BEQ (otra empresa, otro RUC): eso lo facturó BEQ y ese IGV lo pagó
+  BEQ, pero el recuadro "IGV a pagar a SUNAT" lo sumaba igual. Ahora una cuenta de pago se puede marcar
+  **"Cuenta de otra empresa"** (`general_variable.is_third_party`, ver `variable_general/README.md`) y lo que pasa
+  por ella no cuenta para el IGV estimado de la empresa (`period_finance.ts`):
+  - **Ventas**: no cuenta un cobro hecho en una cuenta de otra empresa (`ownAccountSql`).
+  - **Compras con factura**: no cuenta la de una cotización cobrada SOLO en cuentas de otra empresa
+    (`QUOTATION_ONLY_THIRD_PARTY_SQL`: algún pago ahí y ninguno en una cuenta propia ni en efectivo), ni la que se
+    pagó desde una cuenta de otra empresa. Una cotización con pagos mixtos sigue contando.
+  - **Gastos generales con factura**: no cuenta un egreso de Caja pagado desde una cuenta de otra empresa
+    (columna `third_party` de `IGV_GENERAL_EXPENSES_SQL`). Las deudas a trabajadores no tienen cuenta: cuentan.
+- Afecta todo lo que usa `getPeriodFinances`: el recuadro de Caja, "¿Cómo se calculó?", su Excel y los cierres.
+- "¿Cómo se calculó?" trae `third_party: { accounts, sales_amount, sales_igv, purchases_amount, purchases_igv }`:
+  lo que quedó fuera, para mostrarlo aparte (el Excel lo lista en la hoja "Cálculo").
+- La caja (ingresos, egresos, saldos y cierres) no cambia: el dinero sí pasó por esas cuentas.
+

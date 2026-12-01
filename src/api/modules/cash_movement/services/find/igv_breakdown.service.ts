@@ -7,9 +7,11 @@ import {
   igvInsideAmount,
   IGV_GENERAL_EXPENSES_SQL,
   IGV_PURCHASES_FROM_SQL,
+  IGV_PURCHASES_THIRD_PARTY_WHERE_SQL,
   IGV_PURCHASES_WHERE_SQL,
   IGV_SALES_AMOUNT_SQL,
   IGV_SALES_FROM_SQL,
+  IGV_SALES_THIRD_PARTY_WHERE_SQL,
   IGV_SALES_WHERE_SQL,
 } from "../shared/period_finance";
 
@@ -52,6 +54,17 @@ export interface IgvPurchaseLine {
   igv: number;
 }
 
+// Lo que NO cuenta para el IGV de la empresa porque pasó por cuentas de otra
+// empresa (30-nov, general_variable.is_third_party): se muestra aparte para que
+// se entienda por qué no está en la cuenta.
+export interface IgvThirdPartySummary {
+  accounts: string[]; // cuentas marcadas "de otra empresa"
+  sales_amount: number; // cobrado ahí (con IGV)
+  sales_igv: number;
+  purchases_amount: number; // compras y gastos con factura que no cuentan
+  purchases_igv: number;
+}
+
 export interface IgvBreakdown {
   period: string;
   // Tasa vigente de la empresa (null si se miran varias empresas a la vez).
@@ -60,6 +73,7 @@ export interface IgvBreakdown {
   purchases: { lines: IgvPurchaseLine[]; total_amount: number; total_igv: number; truncated: boolean };
   igv_balance: number; // ventas − compras: positivo = a pagar, negativo = saldo a favor
   igv_payable: number;
+  third_party: IgvThirdPartySummary;
 }
 
 interface SaleRow {
@@ -70,6 +84,20 @@ interface SaleRow {
   amount: unknown;
   igv: unknown;
   invoice_issued: unknown;
+}
+
+interface AmountRow {
+  amount: unknown;
+  igv: unknown;
+}
+
+interface CompanyAmountRow {
+  company_id: number;
+  amount: unknown;
+}
+
+interface NameRow {
+  name: string | null;
 }
 
 interface PurchaseRow {
@@ -119,7 +147,7 @@ export async function getIgvBreakdownService(scope: StatisticsScope, period?: st
   const { start: from, end: to } = periodBounds(target);
   const replacements = { companyId: scope.companyId, businessUnitId: scope.businessUnitId, from, to, limit: IGV_BREAKDOWN_MAX_LINES + 1 };
 
-  const [finances, saleRows, orderPurchaseRows, generalExpenseRows] = await Promise.all([
+  const [finances, saleRows, orderPurchaseRows, generalExpenseRows, thirdPartySales, thirdPartyPurchases, thirdPartyAccounts] = await Promise.all([
     getPeriodFinances(scope, [target]),
     selectRows<SaleRow>(
       `SELECT qp.id AS payment_id, DATE_FORMAT(qp.paid_at, '%Y-%m-%d') AS paid_at, q.id AS quotation_id,
@@ -159,8 +187,35 @@ export async function getIgvBreakdownService(scope: StatisticsScope, period?: st
        FROM (${IGV_GENERAL_EXPENSES_SQL}) ge
        INNER JOIN invoice i ON i.id = ge.invoice_id
        LEFT JOIN supplier s ON s.id = i.supplier_id
+       WHERE ge.third_party = 0
        ORDER BY ge.spent_at ASC, ge.invoice_id ASC
        LIMIT :limit`,
+      replacements
+    ),
+    // Lo que no cuenta por pasar por cuentas de otra empresa (30-nov): un total por lado.
+    selectRows<AmountRow>(
+      `SELECT COALESCE(SUM(qp.amount), 0) AS amount, COALESCE(SUM(${IGV_SALES_AMOUNT_SQL}), 0) AS igv
+       FROM ${IGV_SALES_FROM_SQL}
+       WHERE ${IGV_SALES_THIRD_PARTY_WHERE_SQL}`,
+      replacements
+    ),
+    selectRows<CompanyAmountRow>(
+      `SELECT q.company_id, COALESCE(SUM(qe.amount), 0) AS amount
+       FROM ${IGV_PURCHASES_FROM_SQL}
+       WHERE ${IGV_PURCHASES_THIRD_PARTY_WHERE_SQL}
+       GROUP BY q.company_id
+       UNION ALL
+       SELECT ge.company_id, COALESCE(SUM(ge.amount), 0) AS amount
+       FROM (${IGV_GENERAL_EXPENSES_SQL}) ge
+       WHERE ge.third_party = 1
+       GROUP BY ge.company_id`,
+      replacements
+    ),
+    selectRows<NameRow>(
+      `SELECT name FROM general_variable
+       WHERE category = 'payment_account' AND is_third_party = true
+         AND (:companyId IS NULL OR company_id = :companyId)
+       ORDER BY name`,
       replacements
     ),
   ]);
@@ -173,7 +228,9 @@ export async function getIgvBreakdownService(scope: StatisticsScope, period?: st
   const keptSales = saleRows.slice(0, IGV_BREAKDOWN_MAX_LINES);
   const keptPurchases = purchaseRows.slice(0, IGV_BREAKDOWN_MAX_LINES);
 
-  const companyIds = [...new Set(keptPurchases.map((row) => Number(row.company_id)))];
+  const companyIds = [
+    ...new Set([...keptPurchases, ...thirdPartyPurchases].map((row) => Number(row.company_id))),
+  ];
   const rates = new Map(await Promise.all(companyIds.map(async (id) => [id, await getIgvRate(id)] as const)));
   const igvRate = scope.companyId ? await getIgvRate(scope.companyId) : null;
 
@@ -203,5 +260,17 @@ export async function getIgvBreakdownService(scope: StatisticsScope, period?: st
     },
     igv_balance: finance?.igv_balance ?? 0,
     igv_payable: finance?.igv_payable ?? 0,
+    third_party: {
+      accounts: thirdPartyAccounts.map((row) => row.name ?? "Cuenta"),
+      sales_amount: toMoney(thirdPartySales[0]?.amount),
+      sales_igv: toMoney(thirdPartySales[0]?.igv),
+      purchases_amount: toMoney(thirdPartyPurchases.reduce((sum, row) => sum + Number(row.amount ?? 0), 0)),
+      purchases_igv: toMoney(
+        thirdPartyPurchases.reduce(
+          (sum, row) => sum + igvInsideAmount(Number(row.amount ?? 0), rates.get(Number(row.company_id)) ?? 0),
+          0
+        )
+      ),
+    },
   };
 }

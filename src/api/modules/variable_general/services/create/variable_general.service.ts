@@ -56,6 +56,8 @@ export async function createVariableGeneral(payload: VariableGeneralPartialAttri
     ref2: payload.ref2 ?? "",
     ref3,
     show_in_quotation: payload.show_in_quotation ?? true,
+    // "Cuenta de otra empresa" solo tiene sentido en una cuenta de pago.
+    is_third_party: isPaymentAccount ? (payload.is_third_party ?? false) : false,
     company_id: payload.company_id!,
   });
   return created;

@@ -102,6 +102,9 @@ export async function updateVariableGeneralById(
         ref2: payload.ref2,
         ref3: nextRef3,
         show_in_quotation: payload.show_in_quotation,
+        // "Cuenta de otra empresa" solo se cambia en una cuenta de pago
+        // (undefined = no cambia).
+        is_third_party: current.category === PAYMENT_ACCOUNT_CATEGORY ? payload.is_third_party : undefined,
       },
       { where, transaction }
     );

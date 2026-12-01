@@ -739,6 +739,38 @@ Validación:
 - E2E completo 63/63, con el paso nuevo 18b (factura de un egreso de Caja que suma al IGV y sale en Facturas).
 - `tsc` de los dos repos en verde.
 
+## IGV sin cuentas de otra empresa y obligatorios en la cotización — 1.11.0 / 0.11.0 (30-nov)
+
+Rama `feature/igv-cuenta-otra-empresa` (sobre `feature/facturas-gastos-generales`), que pasa a `main` como 1.11.0.
+
+**IGV sin las cuentas de otra empresa** (pedido del usuario: "cambia el sistema para que lo calcule solo"):
+- Grulla Azul cobró un tiempo en la cuenta de BEQ; ese IGV lo facturó y lo pagó BEQ, pero el recuadro "IGV a pagar
+  a SUNAT" lo sumaba igual.
+- Una cuenta de pago se marca **"Cuenta de otra empresa"** en Documentos de la empresa (también si está
+  deshabilitada). Lo que entra por ella no cuenta para el IGV estimado, ni las compras con factura de una cotización
+  cobrada solo ahí o pagadas desde ahí, ni un egreso de Caja con factura pagado desde ahí.
+- "¿Cómo se calculó?" y su Excel muestran aparte lo que no cuenta. La caja (saldos, cierres) no cambia.
+- No afecta a la empresa BEQ (empresa 2): la marca es de la cuenta dentro de Grulla Azul.
+- Migración `20261201100000` (`general_variable.is_third_party`, nace en false). Aplicada en `grulla_s2_dev`.
+- Detalle en `cash_movement/README.md` ("IGV sin las cuentas de otra empresa") y `variable_general/README.md`.
+
+**Campos obligatorios en Nueva cotización** (pedido del usuario: "a veces no se crea y no dice cuál es el error"):
+- Causa: el error del PRODUCTO de un ítem (y el del modo de precio) no se mostraba en ningún lado; el botón no hacía
+  nada visible.
+- Ahora: asterisco en los obligatorios (Empresa, Cliente, Productos, Producto, Técnica si el producto se
+  personaliza, Modo de precio, Cantidad, precio personalizado, valor del descuento) y la leyenda arriba.
+- Al guardar con datos faltantes: borde rojo y mensaje debajo de cada campo, un aviso con la lista ("Cliente ·
+  Ítem 1: producto") y la vista baja al primer error. Un descuento imposible se marca antes de enviar. Un error del
+  servidor sale como aviso y en un recuadro junto al botón.
+- Componente compartido nuevo `RequiredMark` / `RequiredLegend` (el asterisco lo dibuja el CSS: la etiqueta sigue
+  diciendo "Cantidad"). `CompanyStoreFields` tiene `markCompanyRequired` (apagado por defecto en las otras pantallas).
+
+Validación:
+- jest nuevo `igv-third-party-account.test.ts` 4/4 y 14 suites relacionadas (IGV, Caja, cierres, cuentas de pago,
+  facturas, gastos generales, Excel), 99 pruebas en verde, en una instancia aparte (4763) sobre `grulla_s2_dev`.
+- E2E nuevo `quotation-required-fields.spec.ts` con una empresa desechable (no inicia sesión con admin.qa).
+- `tsc` y oxlint de los dos repos sin errores.
+
 ## Para revisar con el usuario
 
 - Motivos por caso (confirmar con el contador): la precarga usa 01 desde una cotización y 04 desde

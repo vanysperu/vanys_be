@@ -34,6 +34,11 @@
   cambia el tipo o el número: una cuenta vieja con un número inválido se sigue
   pudiendo marcar, renombrar, cambiarle el QR y usar en pagos. Una cuenta
   bancaria no tiene formato fijo.
+- **Cuenta de otra empresa** (`is_third_party = true`, pedido explícito del usuario el 30-nov): una cuenta de
+  pago de OTRA empresa (otro RUC) que se usó para cobrar, como la cuenta de BEQ en Grulla Azul. Lo que entra o sale
+  por ella no cuenta para el IGV estimado de la empresa (ver `cash_movement/README.md`, "IGV sin las cuentas de otra
+  empresa"). Solo aplica a cuentas de pago; nace en `false` (migración 20261201100000). Se marca en Documentos de la
+  empresa → Cuentas de pago, aunque la cuenta esté deshabilitada.
 - **Cuentas internas** (`show_in_quotation = false`, pedido explícito del
   usuario: "hay cuentas internas y externas"): no salen en el PDF de la
   cotización, pero se siguen usando para registrar pagos, gastos y Caja. Por

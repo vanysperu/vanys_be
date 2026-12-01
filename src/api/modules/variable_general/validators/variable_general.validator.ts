@@ -48,6 +48,10 @@ export const paginationAndFilterValidator = [
 // Cuentas de pago: ¿sale en el PDF de la cotización? Ver el modelo.
 const showInQuotationRule = () =>
   body("show_in_quotation").optional().isBoolean().withMessage("show_in_quotation debe ser true o false").toBoolean();
+// Cuentas de pago: ¿es una cuenta de OTRA empresa? Lo que entra ahí no cuenta
+// para el IGV de esta (ver el modelo y period_finance.ts).
+const isThirdPartyRule = () =>
+  body("is_third_party").optional().isBoolean().withMessage("is_third_party debe ser true o false").toBoolean();
 
 export const createVariableGeneralValidator = [
   body("category")
@@ -108,6 +112,7 @@ export const createVariableGeneralValidator = [
     .isLength({ max: 40 })
     .withMessage("Máximo 40 caracteres"),
   showInQuotationRule(),
+  isThirdPartyRule(),
 ];
 
 // ✏️ Validar actualización de registro
@@ -171,4 +176,5 @@ export const updateVariableGeneralValidator = [
     .isLength({ max: 40 })
     .withMessage("Máximo 40 caracteres"),
   showInQuotationRule(),
+  isThirdPartyRule(),
 ];
