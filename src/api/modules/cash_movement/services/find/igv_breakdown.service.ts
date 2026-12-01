@@ -5,6 +5,7 @@ import { periodBounds, periodOf, todayInBusinessTz } from "../../../../../utils/
 import {
   getPeriodFinances,
   igvInsideAmount,
+  IGV_GENERAL_EXPENSES_SQL,
   IGV_PURCHASES_FROM_SQL,
   IGV_PURCHASES_WHERE_SQL,
   IGV_SALES_AMOUNT_SQL,
@@ -43,6 +44,9 @@ export interface IgvPurchaseLine {
   first_spent_at: string; // YYYY-MM-DD: primera compra del mes con esa factura
   products: string[];
   quotation_ids: number[];
+  // Factura de un gasto general (30-nov): deuda manual o egreso de Caja; en
+  // `products` va la descripción del gasto y no tiene cotizaciones.
+  general_expense: boolean;
   amount: number; // lo pagado en las compras (con IGV)
   base: number;
   igv: number;
@@ -75,9 +79,11 @@ interface PurchaseRow {
   supplier_name: string | null;
   spent_at: string;
   company_id: number;
-  quotation_id: number;
+  // null en un gasto general (30-nov).
+  quotation_id: number | null;
   product_name: string | null;
   amount: unknown;
+  general_expense: number;
 }
 
 const toLine = (amount: number, igv: number) => ({ amount: toMoney(amount), igv: toMoney(igv), base: toMoney(amount - igv) });
@@ -92,7 +98,7 @@ function groupPurchasesByInvoice(rows: PurchaseRow[], rates: Map<number, number>
     current.amount += amount;
     current.igv += igv;
     if (row.product_name) current.products.add(row.product_name);
-    current.quotations.add(Number(row.quotation_id));
+    if (row.quotation_id !== null) current.quotations.add(Number(row.quotation_id));
     byInvoice.set(Number(row.invoice_id), current);
   }
   return [...byInvoice.values()].map(({ row, amount, igv, products, quotations }) => ({
@@ -103,6 +109,7 @@ function groupPurchasesByInvoice(rows: PurchaseRow[], rates: Map<number, number>
     first_spent_at: row.spent_at,
     products: [...products],
     quotation_ids: [...quotations],
+    general_expense: Number(row.general_expense) === 1,
     ...toLine(amount, igv),
   }));
 }
@@ -112,7 +119,7 @@ export async function getIgvBreakdownService(scope: StatisticsScope, period?: st
   const { start: from, end: to } = periodBounds(target);
   const replacements = { companyId: scope.companyId, businessUnitId: scope.businessUnitId, from, to, limit: IGV_BREAKDOWN_MAX_LINES + 1 };
 
-  const [finances, saleRows, purchaseRows] = await Promise.all([
+  const [finances, saleRows, orderPurchaseRows, generalExpenseRows] = await Promise.all([
     getPeriodFinances(scope, [target]),
     selectRows<SaleRow>(
       `SELECT qp.id AS payment_id, DATE_FORMAT(qp.paid_at, '%Y-%m-%d') AS paid_at, q.id AS quotation_id,
@@ -131,7 +138,7 @@ export async function getIgvBreakdownService(scope: StatisticsScope, period?: st
     selectRows<PurchaseRow>(
       `SELECT i.id AS invoice_id, i.series_number, DATE_FORMAT(i.issue_date, '%Y-%m-%d') AS issue_date,
               s.name AS supplier_name, DATE_FORMAT(qe.spent_at, '%Y-%m-%d') AS spent_at,
-              q.company_id, q.id AS quotation_id, p.name AS product_name, qe.amount AS amount
+              q.company_id, q.id AS quotation_id, p.name AS product_name, qe.amount AS amount, 0 AS general_expense
        FROM ${IGV_PURCHASES_FROM_SQL}
        INNER JOIN invoice i ON i.id = ip.invoice_id
        LEFT JOIN supplier s ON s.id = i.supplier_id
@@ -143,7 +150,22 @@ export async function getIgvBreakdownService(scope: StatisticsScope, period?: st
        LIMIT :limit`,
       replacements
     ),
+    // Gastos generales con factura que cuenta para el IGV (30-nov): una fila
+    // por gasto, con su descripción en lugar del producto.
+    selectRows<PurchaseRow>(
+      `SELECT i.id AS invoice_id, i.series_number, DATE_FORMAT(i.issue_date, '%Y-%m-%d') AS issue_date,
+              s.name AS supplier_name, DATE_FORMAT(ge.spent_at, '%Y-%m-%d') AS spent_at,
+              ge.company_id, NULL AS quotation_id, ge.description AS product_name, ge.amount AS amount, 1 AS general_expense
+       FROM (${IGV_GENERAL_EXPENSES_SQL}) ge
+       INNER JOIN invoice i ON i.id = ge.invoice_id
+       LEFT JOIN supplier s ON s.id = i.supplier_id
+       ORDER BY ge.spent_at ASC, ge.invoice_id ASC
+       LIMIT :limit`,
+      replacements
+    ),
   ]);
+  // Compras de órdenes y gastos generales juntos, por fecha del gasto.
+  const purchaseRows = [...orderPurchaseRows, ...generalExpenseRows].sort((a, b) => a.spent_at.localeCompare(b.spent_at));
 
   const finance = finances.get(target);
   const salesTruncated = saleRows.length > IGV_BREAKDOWN_MAX_LINES;

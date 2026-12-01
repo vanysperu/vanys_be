@@ -4,6 +4,7 @@ import { StatisticsScope } from "../../../statistics/types/statistics.types";
 import { getIgvRate } from "../../../quotation/services/shared/tax_config";
 import { periodBounds } from "../../../../../utils/dateUtils";
 import { EXPENSE_ACTIVE_SQL } from "./cash_flow.sql";
+import { excludePracticeCompaniesSql } from "../../../../../core/rbac/practiceScope";
 
 // Resultado de un mes de Caja y el IGV que corresponde pagarle a SUNAT
 // (pedido explícito del usuario: "ver la ganancia que va del mes, lo que quedó
@@ -57,6 +58,28 @@ export const IGV_PURCHASES_FROM_SQL = `invoice_purchase ip
        INNER JOIN quotation_expense qe ON qe.id = pop.quotation_expense_id
        INNER JOIN quotation q ON q.id = qe.quotation_id`;
 export const IGV_PURCHASES_WHERE_SQL = `${EXPENSE_ACTIVE_SQL} AND ${MONEY_SCOPE_SQL} AND qe.spent_at BETWEEN :from AND :to`;
+// Crédito también de los gastos generales con factura (30-nov): deudas
+// manuales a trabajadores y egresos manuales de Caja, solo si su factura está
+// marcada "cuenta para el IGV" y el gasto sigue vigente. Por fecha del gasto y
+// con su monto (que ya incluye el IGV), igual que una compra. Una fila por
+// gasto: se usa como subconsulta `(...) ge`.
+const generalExpenseScopeSql = (alias: string) => `(:companyId IS NULL OR ${alias}.company_id = :companyId)
+         AND ${excludePracticeCompaniesSql(`${alias}.company_id`)}
+         AND (:businessUnitId IS NULL OR ${alias}.business_unit_id = :businessUnitId)`;
+export const IGV_GENERAL_EXPENSES_SQL = `SELECT ie.invoice_id, ged.company_id, ged.incurred_at AS spent_at, ged.amount, ged.description,
+              'employee_debt' AS source
+       FROM invoice_expense ie
+       INNER JOIN invoice gi ON gi.id = ie.invoice_id AND gi.counts_for_igv = true
+       INNER JOIN employee_debt ged ON ged.id = ie.employee_debt_id
+       WHERE ged.status <> 'cancelled' AND ${generalExpenseScopeSql("ged")} AND ged.incurred_at BETWEEN :from AND :to
+       UNION ALL
+       SELECT ie.invoice_id, gcm.company_id, gcm.occurred_at AS spent_at, gcm.amount, gcm.description,
+              'cash_movement' AS source
+       FROM invoice_expense ie
+       INNER JOIN invoice gi ON gi.id = ie.invoice_id AND gi.counts_for_igv = true
+       INNER JOIN cash_movement gcm ON gcm.id = ie.cash_movement_id
+       WHERE gcm.is_deleted = false AND gcm.direction = 'expense' AND ${generalExpenseScopeSql("gcm")}
+         AND gcm.occurred_at BETWEEN :from AND :to`;
 
 /**
  * Resultado e IGV de varios meses de una vez (Caja pide uno; Cierres, una
@@ -75,7 +98,7 @@ export async function getPeriodFinances(scope: StatisticsScope, periods: string[
   const to = periodBounds(sorted[sorted.length - 1] as string).end;
   const replacements = { companyId: scope.companyId, businessUnitId: scope.businessUnitId, from, to, fmt: MONTH_FORMAT };
 
-  const [trend, igvSalesRows, purchaseRows] = await Promise.all([
+  const [trend, igvSalesRows, orderPurchaseRows, generalExpenseRows] = await Promise.all([
     getTrendService(scope, { date_from: from, date_to: to, previous_from: from, previous_to: to, granularity: "month" }),
     selectRows<BucketRow>(
       `SELECT DATE_FORMAT(qp.paid_at, :fmt) AS bucket,
@@ -94,7 +117,15 @@ export async function getPeriodFinances(scope: StatisticsScope, periods: string[
        GROUP BY bucket, q.company_id`,
       replacements
     ),
+    // Gastos generales con factura que cuenta para el IGV (30-nov).
+    selectRows<PurchaseBucketRow>(
+      `SELECT DATE_FORMAT(ge.spent_at, :fmt) AS bucket, ge.company_id, COALESCE(SUM(ge.amount), 0) AS amount
+       FROM (${IGV_GENERAL_EXPENSES_SQL}) ge
+       GROUP BY bucket, ge.company_id`,
+      replacements
+    ),
   ]);
+  const purchaseRows = [...orderPurchaseRows, ...generalExpenseRows];
 
   // Tasa de IGV de cada empresa involucrada (una sola salvo el Super
   // Administrador mirando todas).

@@ -7,6 +7,7 @@ import { createLogService } from "../../../logs/services/create/log.services";
 import { LogAction } from "../../../logs/model/log.model";
 import { recordMoneyCorrection } from "../../../money_correction/services/create/money_correction.service";
 import { cashChangeNote } from "../update/cash_change_note";
+import { releaseGeneralExpenseInvoice } from "../../../invoice/services/shared/general_expense";
 
 /**
  * Anula o reactiva un movimiento de caja.
@@ -83,6 +84,9 @@ const disableOrEnableCashMovementById = async ({
       },
       { where: { id: movementId }, transaction }
     );
+    // Al anular un egreso, su factura de gasto general sin archivo se borra
+    // (30-nov). Reactivarlo no la recrea: se registra de nuevo si hace falta.
+    if (nextIsDeleted) await releaseGeneralExpenseInvoice("cash_movement", movementId, transaction);
 
     const cash = await change.complete(async (kind) => {
       // Un toggle normal no deja historial de corrección (solo el log).

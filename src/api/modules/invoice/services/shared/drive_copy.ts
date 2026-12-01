@@ -24,6 +24,8 @@ const EXTENSIONS: Record<string, string> = {
 };
 
 export const quotationCode = (quotationId: number) => `COT-${String(quotationId).padStart(4, "0")}`;
+// De qué es la factura: su cotización o, sin cotización, un gasto general (30-nov).
+export const invoiceOriginLabel = (quotationId: number | null) => (quotationId === null ? "Gasto general" : quotationCode(quotationId));
 type InvoiceNaming = Pick<InvoiceModel, "id" | "type" | "quotation_id" | "mime_type" | "created_at">;
 const typeLabel = (invoice: Pick<InvoiceModel, "type">) => (invoice.type === "issued" ? "Emitida" : "Compra");
 const addMinutes = (minutes: number) => new Date(nowUtc().getTime() + minutes * 60_000);
@@ -38,7 +40,7 @@ export function driveFolderPath(invoice: Pick<InvoiceModel, "type" | "created_at
 
 export function driveFileName(invoice: InvoiceNaming): string {
   const extension = EXTENSIONS[invoice.mime_type ?? ""] ?? "";
-  return `${typeLabel(invoice)} ${quotationCode(Number(invoice.quotation_id))} #${invoice.id}${extension}`;
+  return `${typeLabel(invoice)} ${invoiceOriginLabel(invoice.quotation_id === null ? null : Number(invoice.quotation_id))} #${invoice.id}${extension}`;
 }
 
 // Super Administradores activos (configuran el Drive de cada empresa).
@@ -73,7 +75,7 @@ async function notifyDriveFailure(invoice: InvoiceModel, reason: string): Promis
   const now = nowUtc();
   const message = [
     `Empresa: ${company?.business_name ?? `#${invoice.company_id}`}`,
-    `Factura: ${typeLabel(invoice)} de ${quotationCode(Number(invoice.quotation_id))} — ${invoice.description}`,
+    `Factura: ${typeLabel(invoice)} de ${invoiceOriginLabel(invoice.quotation_id === null ? null : Number(invoice.quotation_id))} — ${invoice.description}`,
     `Motivo: ${reason}`,
     "Si también se guarda en el sistema, no se perdió: se reintenta sola. Revisa el Drive de la empresa en Empresas.",
   ]

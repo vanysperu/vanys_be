@@ -76,6 +76,7 @@ import { AdvertisementFactory, AdvertisementStatic } from "../api/modules/advert
 import { InvoiceFactory, InvoiceStatic } from "../api/modules/invoice/model/invoice.model";
 import { InvoiceFileFactory, InvoiceFileStatic } from "../api/modules/invoice/model/invoice_file.model";
 import { InvoicePurchaseFactory, InvoicePurchaseStatic } from "../api/modules/invoice/model/invoice_purchase.model";
+import { InvoiceExpenseFactory, InvoiceExpenseStatic } from "../api/modules/invoice/model/invoice_expense.model";
 import {
   CompanyDriveConnectionFactory,
   CompanyDriveConnectionStatic,
@@ -222,6 +223,8 @@ export class DataBase {
   public invoice_file: InvoiceFileStatic;
   // Compras que cubre cada factura de compra (20261108100000-invoice-purchases.js).
   public invoice_purchase: InvoicePurchaseStatic;
+  // Gasto general de cada factura de gasto general (20261130110000-general-expense-invoices.js).
+  public invoice_expense: InvoiceExpenseStatic;
   public company_drive_connection: CompanyDriveConnectionStatic;
   public company_asset: CompanyAssetStatic;
   // Cierre mensual de caja (migración 20261102100000-create-cash-closing.js).
@@ -345,6 +348,7 @@ export class DataBase {
     this.invoice = InvoiceFactory(this.sequelize);
     this.invoice_file = InvoiceFileFactory(this.sequelize);
     this.invoice_purchase = InvoicePurchaseFactory(this.sequelize);
+    this.invoice_expense = InvoiceExpenseFactory(this.sequelize);
     this.company_drive_connection = CompanyDriveConnectionFactory(this.sequelize);
     this.company_asset = CompanyAssetFactory(this.sequelize);
     this.cash_ledger = CashLedgerFactory(this.sequelize);

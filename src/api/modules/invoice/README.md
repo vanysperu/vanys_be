@@ -67,6 +67,7 @@ de la factura.
 - `invoice.file.upload.button`, `invoice.file.view.button`, `invoice.drive.retry.button`
 - `invoice.link.button` ("Registrar factura" en la bandeja, "Vincular factura" en cada compra, "Agregar compras" en la factura)
 - `invoice.removePurchase.button` ("Quitar compra"), `invoice.details.button` (datos de la factura)
+- `invoice.generalExpense.link.button` ("Factura" de un gasto general, 30-nov; ver al final)
 - `invoice.purchaseNotObtained.button` (bandeja) y `invoice.notObtained.button` (factura con "Falta
   subir"): "No se consiguió la factura" (29-nov). Los recibe quien tiene `invoice.link.button`
   (seeder `20261129100000`).
@@ -143,3 +144,38 @@ de la factura.
 ## Pedidos del 21-nov-2026
 - `GET /invoice/export` (botón `invoice.export.button`): Facturas en Excel con los mismos filtros del listado
   (`controllers/list_filters.ts`, compartido con `/invoice/list`).
+
+## Facturas de gastos generales (pedido del 30-nov-2026)
+
+Pedido del usuario: "ingresé una deuda de personal (una cena con inversionistas en la que se pidió factura) y no me
+dio opción de colocarle factura". Un **gasto general** (fuera de una cotización) puede llevar su factura de compra:
+
+- una **deuda manual a un trabajador** (Deudas a personal; las de compra o de gasto de cotización no: su factura va
+  por la compra);
+- un **egreso manual de Caja**.
+
+| Método | Ruta | Acción | Recurso RBAC |
+|--------|------|--------|--------------|
+| POST | /api/invoice/general-expense | registrar la factura del gasto (`source` employee_debt\|cash_movement, `source_id`, datos D9, `counts_for_igv`, `allow_duplicate`); JSON o multipart con `file` opcional | invoice.generalExpense.link.button |
+| PUT | /api/invoice/:id/details | además `counts_for_igv` (solo en estas facturas; en una de compra responde `400 IGV_FLAG_ONLY_GENERAL`) | invoice.details.button |
+
+- Es una factura de tipo `purchase` **sin cotización** (`invoice.quotation_id` NULL); su gasto está en
+  `invoice_expense` (una factura ↔ un gasto, únicos). Migración `20261130110000-general-expense-invoices.js`.
+  Seeder `20261130110100` (recurso 375): lo reciben los roles con `invoice.link.button` que además registran
+  deudas a personal o movimientos de Caja.
+- **IGV:** `invoice.counts_for_igv` (marcada por defecto) decide si su IGV se resta del IGV a pagar que estima Caja.
+  Se elige en cada factura: algunos gastos de representación no son crédito fiscal. Cuenta por la fecha del gasto y
+  con su monto, mientras el gasto esté vigente (`IGV_GENERAL_EXPENSES_SQL` en `cash_movement/.../period_finance.ts`,
+  el mismo cálculo en el recuadro de Caja, Cierres y "¿Cómo se calculó?", donde sale como "Gasto general").
+- No recibe compras de órdenes (no sale en `purchase-candidates` y vincularle una compra responde
+  `400 INVOICE_NOT_LINKABLE`).
+- "No se consiguió la factura" (sin archivo): la factura se borra y el gasto queda sin factura.
+- **Anular el gasto** (anular la deuda o el egreso): su factura sin archivo se borra en la misma transacción; con
+  archivo se queda (el documento existe), marcada "Gasto anulado", y deja de contar para el IGV.
+- Errores: `404 EXPENSE_NOT_FOUND` (no existe o fuera del alcance de empresa/tienda), `409 EXPENSE_NOT_GENERAL`
+  (deuda de una compra o un ingreso), `409 EXPENSE_CANCELLED`, `409 EXPENSE_ALREADY_INVOICED`,
+  `409 INVOICE_DUPLICATE_NUMBER`.
+- El listado trae `general_expense` (origen, descripción, fecha, monto, quién pagó, anulado) y `counts_for_igv`. En
+  Drive el archivo se llama `Compra Gasto general #<id>`.
+- Frontend: botón "Factura" (o su estado "Factura" / "Falta subir") en cada deuda manual del detalle de Deudas a
+  personal y en cada egreso manual o deuda manual de Caja; en Facturas, columna "Origen" con "Gasto general".

@@ -8,7 +8,7 @@ import { InvoiceActor, LinkPurchasesInput, LinkPurchasesResult } from "../types/
 import { assertNotDuplicateInvoice, resolveInvoiceDetails } from "./shared/invoice_details";
 import { loadInvoiceForActor } from "./shared/invoice_scope";
 import { LockedPurchase, lockPurchasesForActor } from "./shared/purchase_scope";
-import { createPurchaseLink, registerInvoice } from "./shared/register_invoice";
+import { createPurchaseLink, isPurchaseOrderInvoice, registerInvoice } from "./shared/register_invoice";
 
 const linesText = (purchases: LockedPurchase[]) => purchases.map((purchase) => `${purchase.product_name} × ${purchase.quantity}`).join(", ");
 
@@ -29,7 +29,8 @@ const loadTargetInvoice = async (invoiceId: number, companyId: number, actor: In
   const invoice = await loadInvoiceForActor(invoiceId, actor, transaction);
   const storeId = invoice.business_unit_id === null ? null : Number(invoice.business_unit_id);
   const foreignStore = actor.writeBusinessUnitId !== undefined && storeId !== actor.writeBusinessUnitId;
-  if (invoice.type !== "purchase" || Number(invoice.company_id) !== companyId || foreignStore) {
+  // Una factura de gasto general (30-nov) no recibe compras.
+  if (!isPurchaseOrderInvoice(invoice) || Number(invoice.company_id) !== companyId || foreignStore) {
     throw new AppError(400, "La factura elegida no es una factura de compra a la que puedas sumar estas compras", undefined, "INVOICE_NOT_LINKABLE");
   }
   return invoice;

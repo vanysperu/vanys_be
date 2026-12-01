@@ -4,7 +4,7 @@ import { buildPaginationMeta, PaginatedResult } from "../../../../core/utils/pag
 import { utcToBusinessParts } from "../../../../utils/dateUtils";
 import { InvoiceCurrency, InvoiceDriveStatus, InvoiceType } from "../model/invoice.model";
 import { PENDING_PURCHASES_FROM, pendingScopeConditions } from "./shared/pending_purchases_sql";
-import { InvoiceDto, InvoiceListFilter, InvoiceListSummary } from "../types/invoice.types";
+import { InvoiceDto, InvoiceGeneralExpense, InvoiceListFilter, InvoiceListSummary } from "../types/invoice.types";
 import { quotationCode } from "./shared/drive_copy";
 import {
   INVOICE_SEARCH_SQL,
@@ -17,7 +17,16 @@ import {
 interface InvoiceRow {
   id: number;
   type: InvoiceType;
-  quotation_id: number;
+  quotation_id: number | string | null;
+  counts_for_igv: number | boolean;
+  // Gasto general (30-nov): deuda manual (ed) o egreso de Caja (cm).
+  expense_debt_id: number | string | null;
+  expense_cash_id: number | string | null;
+  expense_description: string | null;
+  expense_date: string | null;
+  expense_amount: number | string | null;
+  expense_worker_name: string | null;
+  expense_cancelled: number | string | null;
   description: string;
   supplier_id: number | string | null;
   supplier_name: string | null;
@@ -54,6 +63,36 @@ const scopeConditions = (filter: InvoiceListFilter) => {
 };
 
 const toMoney = (value: number): number => Math.round(value * 100) / 100;
+
+// El gasto general de la fila (30-nov), o null en una de compra o emitida.
+const generalExpenseOf = (row: InvoiceRow): InvoiceGeneralExpense | null => {
+  const debtId = row.expense_debt_id === null ? null : Number(row.expense_debt_id);
+  const cashId = row.expense_cash_id === null ? null : Number(row.expense_cash_id);
+  const id = debtId ?? cashId;
+  if (id === null) return null;
+  return {
+    source: debtId !== null ? "employee_debt" : "cash_movement",
+    id,
+    description: row.expense_description,
+    date: row.expense_date ?? "",
+    amount: toMoney(Number(row.expense_amount ?? 0)),
+    worker_name: row.expense_worker_name || null,
+    cancelled: Number(row.expense_cancelled ?? 0) === 1,
+  };
+};
+
+// Gasto general de la factura (30-nov): la deuda manual (con quién pagó) o el
+// egreso de Caja. Texto fijo; se suma al SELECT del listado.
+const GENERAL_EXPENSE_JOINS_SQL = `LEFT JOIN invoice_expense ie ON ie.invoice_id = i.id
+       LEFT JOIN employee_debt ged ON ged.id = ie.employee_debt_id
+       LEFT JOIN \`user\` gw ON gw.id = ged.user_id
+       LEFT JOIN cash_movement gcm ON gcm.id = ie.cash_movement_id`;
+const GENERAL_EXPENSE_COLUMNS_SQL = `ie.employee_debt_id AS expense_debt_id, ie.cash_movement_id AS expense_cash_id,
+              COALESCE(ged.description, gcm.description) AS expense_description,
+              DATE_FORMAT(COALESCE(ged.incurred_at, gcm.occurred_at), '%Y-%m-%d') AS expense_date,
+              COALESCE(ged.amount, gcm.amount) AS expense_amount,
+              NULLIF(TRIM(CONCAT(COALESCE(gw.name, ''), ' ', COALESCE(gw.paternal_lastname, ''))), '') AS expense_worker_name,
+              (ged.status = 'cancelled' OR gcm.is_deleted = true) AS expense_cancelled`;
 
 const FILE_CONDITION = { pending: "i.file_name IS NULL", uploaded: "i.file_name IS NOT NULL" } as const;
 
@@ -99,7 +138,8 @@ export async function listInvoicesService(
     DataBase.instance.sequelize.query(
       `SELECT i.id, i.type, i.quotation_id, i.description, i.company_id, c.business_name AS company_name,
               i.supplier_id, su.name AS supplier_name, i.series_number, DATE_FORMAT(i.issue_date, '%Y-%m-%d') AS issue_date,
-              i.currency, i.total, i.business_unit_id,
+              i.currency, i.total, i.counts_for_igv, i.business_unit_id,
+              ${GENERAL_EXPENSE_COLUMNS_SQL},
               i.file_name, i.mime_type, i.size_bytes, i.file_uploaded_at,
               TRIM(CONCAT(COALESCE(up.name, ''), ' ', COALESCE(up.paternal_lastname, ''))) AS uploader_name,
               i.stored_in_system, i.drive_status, i.drive_error, i.created_at,
@@ -109,6 +149,7 @@ export async function listInvoicesService(
        LEFT JOIN supplier su ON su.id = i.supplier_id
        LEFT JOIN \`user\` up ON up.id = i.file_uploaded_by
        LEFT JOIN \`user\` cr ON cr.id = i.created_by
+       ${GENERAL_EXPENSE_JOINS_SQL}
        WHERE ${where}
        ORDER BY i.created_at DESC, i.id DESC
        LIMIT :limit OFFSET :offset`,
@@ -125,12 +166,13 @@ export async function listInvoicesService(
   return {
     data: rows.map((row) => {
       const purchases = purchasesByInvoice.get(Number(row.id)) ?? [];
+      const quotationId = row.quotation_id === null ? null : Number(row.quotation_id);
       return {
         id: Number(row.id),
         type: row.type,
-        quotation_id: Number(row.quotation_id),
-        quotation_code: quotationCode(Number(row.quotation_id)),
-        quotation_codes: invoiceQuotationCodes(Number(row.quotation_id), purchases),
+        quotation_id: quotationId,
+        quotation_code: quotationId === null ? null : quotationCode(quotationId),
+        quotation_codes: invoiceQuotationCodes(quotationId, purchases),
         purchases,
         purchases_total: toMoney(purchases.reduce((total, line) => total + line.amount, 0)),
         description: invoiceDescription(row.description, purchases),
@@ -140,6 +182,8 @@ export async function listInvoicesService(
         issue_date: row.issue_date,
         currency: row.currency,
         total: row.total === null ? null : Number(row.total),
+        counts_for_igv: Boolean(Number(row.counts_for_igv)),
+        general_expense: generalExpenseOf(row),
         business_unit_id: row.business_unit_id === null ? null : Number(row.business_unit_id),
         company_id: Number(row.company_id),
         company_name: row.company_name,

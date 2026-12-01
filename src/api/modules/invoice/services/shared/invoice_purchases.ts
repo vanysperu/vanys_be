@@ -79,7 +79,7 @@ export const invoiceDescription = (stored: string, purchases: InvoicePurchaseLin
   purchases.length === 0 ? stored : purchases.map((line) => `${line.product_name} × ${line.quantity}`).join(", ");
 
 // Cotizaciones que cubre la factura, sin repetir. La principal va siempre,
-// también si sus compras se anularon.
-export const invoiceQuotationCodes = (quotationId: number, purchases: InvoicePurchaseLine[]): string[] => [
-  ...new Set([quotationCode(quotationId), ...purchases.map((line) => line.quotation_code)]),
+// también si sus compras se anularon. Una de gasto general (30-nov) no tiene.
+export const invoiceQuotationCodes = (quotationId: number | null, purchases: InvoicePurchaseLine[]): string[] => [
+  ...new Set([...(quotationId === null ? [] : [quotationCode(quotationId)]), ...purchases.map((line) => line.quotation_code)]),
 ];

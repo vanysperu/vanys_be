@@ -133,6 +133,9 @@ export interface CashMovementListItem {
   // manuales (las de compra se corrigen desde la compra), pero se expone para
   // que el frontend no tenga que suponerlo.
   debt_origin: "manual" | "purchase" | null;
+  // Factura de un gasto general (30-nov): solo en egresos manuales y deudas
+  // manuales a trabajadores. null = sin factura (o la fila no puede llevarla).
+  general_invoice: CashRowInvoiceRef | null;
   created_at: string;
   // Cierre de caja (fase 2):
   //   - movement     = fila real de su fuente;
@@ -150,6 +153,12 @@ export interface CashMovementListItem {
   transfer: CashTransferLegInfo | null;
   // Solo en filas source = "loan": de qué préstamo y qué parte es.
   loan: CashLoanLegInfo | null;
+}
+
+export interface CashRowInvoiceRef {
+  id: number;
+  has_file: boolean;
+  series_number: string | null;
 }
 
 // Fila de un préstamo en Caja (21-nov): la salida del préstamo, o el capital
@@ -244,8 +253,25 @@ interface RawRow {
   operation_number?: string | null;
   purchase_id?: number | string | null;
   debt_origin?: "manual" | "purchase" | null;
+  // Factura de gasto general (30-nov), en manuales y deudas manuales.
+  invoice_id?: number | string | null;
+  invoice_has_file?: number | string | null;
+  invoice_series_number?: string | null;
   created_at: Date;
 }
+
+// Factura de gasto general de la fila (30-nov). Texto fijo: los JOIN van con
+// el alias del gasto (`cm` o `ed`) y la columna del vínculo.
+const generalInvoiceJoinSql = (column: "cash_movement_id" | "employee_debt_id", expenseAlias: string) =>
+  `LEFT JOIN invoice_expense gie ON gie.${column} = ${expenseAlias}.id
+      LEFT JOIN invoice ginv ON ginv.id = gie.invoice_id`;
+const GENERAL_INVOICE_COLUMNS_SQL =
+  "ginv.id AS invoice_id, (ginv.file_name IS NOT NULL) AS invoice_has_file, ginv.series_number AS invoice_series_number";
+
+const generalInvoiceOf = (row: RawRow): CashRowInvoiceRef | null =>
+  row.invoice_id === null || row.invoice_id === undefined
+    ? null
+    : { id: Number(row.invoice_id), has_file: Number(row.invoice_has_file) === 1, series_number: row.invoice_series_number ?? null };
 
 // Condición de cuenta reutilizada por las consultas. `column` es siempre
 // un nombre fijo del código, nunca un valor del usuario (que va bindeado).
@@ -294,6 +320,7 @@ const toItem = (source: CashMovementSource, prefix: string, row: RawRow): CashMo
   corrections_count: Number(row.corrections_count ?? 0),
   purchase_id: row.purchase_id === null || row.purchase_id === undefined ? null : Number(row.purchase_id),
   debt_origin: row.debt_origin ?? null,
+  general_invoice: generalInvoiceOf(row),
   created_at: new Date(row.created_at).toISOString(),
   entry_kind: "movement",
   // Se completa después, solo para las filas de la página (ver withPeriodStatus).
@@ -321,9 +348,11 @@ const getManualMovements = async (filter: CashFlowFilter): Promise<CashMovementL
              cm.purchase_order_id, cm.business_unit_id, cm.company_id, 1 AS moves_cash, cm.payment_account_id,
              pa.name AS payment_account_name, cm.operation_number,
              ${correctionsCountSql("manual", "cm.id")} AS corrections_count,
+             ${GENERAL_INVOICE_COLUMNS_SQL},
              cm.created_at
       FROM cash_movement cm
       LEFT JOIN general_variable pa ON pa.id = cm.payment_account_id
+      ${generalInvoiceJoinSql("cash_movement_id", "cm")}
       WHERE cm.is_deleted = false
         AND (:companyId IS NULL OR cm.company_id = :companyId)
         AND (:businessUnitId IS NULL OR cm.business_unit_id = :businessUnitId)
@@ -439,9 +468,11 @@ const getManualDebtMovements = async (filter: CashFlowFilter): Promise<CashMovem
              ed.status AS reimbursement_status, ed.paid_amount AS reimbursed_amount, ed.paid_at AS reimbursed_at,
              ed.origin AS debt_origin,
              ${correctionsCountSql("employee_debt", "ed.id")} AS corrections_count,
+             ${GENERAL_INVOICE_COLUMNS_SQL},
              ed.created_at
       FROM employee_debt ed
       INNER JOIN user u ON u.id = ed.user_id
+      ${generalInvoiceJoinSql("employee_debt_id", "ed")}
       WHERE ed.origin = 'manual' AND ed.status <> 'cancelled'
         AND (:companyId IS NULL OR ed.company_id = :companyId)
         AND (:businessUnitId IS NULL OR ed.business_unit_id = :businessUnitId)
@@ -557,6 +588,7 @@ const toAdjustmentItem = (row: RawAdjustmentRow): CashMovementListItem => {
     corrections_count: Number(row.corrections_count ?? 0),
     purchase_id: nullableNumber(row.purchase_id),
     debt_origin: null,
+    general_invoice: null,
     created_at: new Date(row.created_at).toISOString(),
     entry_kind: row.leg === "hold" ? "closing_hold" : "adjustment",
     period_status: "no_ledger",

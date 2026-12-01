@@ -273,3 +273,12 @@ para varios meses en una sola tanda de consultas agrupadas:
   hoy es el mismo que muestra "Saldos de caja". Tope de 20 000 filas, como los demás Excel.
 - Errores: 400 `INVALID_RANGE` (desde > hasta), 404 `ACCOUNT_NOT_FOUND` (la cuenta no es de la empresa),
   400 `COMPANY_REQUIRED` (Super Administrador sin empresa).
+
+## Facturas de gastos generales (30-nov-2026)
+- Un egreso manual de Caja (y la fila de una deuda manual a un trabajador) puede llevar su factura de compra: botón
+  "Factura" en la fila. Se registra en el módulo `invoice` (`POST /invoice/general-expense`, ver su README). El
+  listado trae `general_invoice: { id, has_file, series_number }` en esas filas.
+- Si la factura está marcada "cuenta para el IGV", su IGV entra en el IGV de compras del mes por la fecha del gasto
+  (`IGV_GENERAL_EXPENSES_SQL` en `services/shared/period_finance.ts`); en "¿Cómo se calculó?" sale como "Gasto
+  general" (`general_expense: true` en la línea).
+- Anular el egreso borra su factura si no tiene archivo (misma transacción).

@@ -22,6 +22,14 @@ export interface EmployeeDebtDetailItem {
   registered_by_name: string | null;
   // Cuántas correcciones tiene (badge "Corregido (n)"), en la misma consulta.
   corrections_count: number;
+  // Factura de compra de una deuda MANUAL (gasto general, 30-nov); null = sin factura.
+  invoice: EmployeeDebtInvoiceRef | null;
+}
+
+export interface EmployeeDebtInvoiceRef {
+  id: number;
+  has_file: boolean;
+  series_number: string | null;
 }
 
 export type EmployeeDebtDetailStatusFilter = EmployeeDebtStatus | "all";
@@ -49,6 +57,9 @@ interface RawDetailRow {
   purchase_order_id: number | null;
   registered_by_name: string | null;
   corrections_count: number | string | null;
+  invoice_id: number | string | null;
+  invoice_has_file: number | string | null;
+  invoice_series_number: string | null;
 }
 
 const getEmployeeDebtDetail = async (
@@ -61,6 +72,8 @@ const getEmployeeDebtDetail = async (
     LEFT JOIN purchase_order_item poi ON poi.id = pop.purchase_order_item_id
     LEFT JOIN purchase_order po ON po.id = poi.purchase_order_id
     LEFT JOIN user actor ON actor.id = ed.created_by
+    LEFT JOIN invoice_expense gie ON gie.employee_debt_id = ed.id
+    LEFT JOIN invoice ginv ON ginv.id = gie.invoice_id
     WHERE ed.user_id = :userId
       AND (:companyId IS NULL OR ed.company_id = :companyId)
       AND (:status IS NULL OR ed.status = :status)`;
@@ -79,7 +92,8 @@ const getEmployeeDebtDetail = async (
     `SELECT ed.id, ed.origin, COALESCE(ed.description, qe.description) AS description, ed.category, ed.incurred_at,
             ed.amount, ed.paid_amount, ed.status, ed.paid_at, COALESCE(po.quotation_id, qe.quotation_id) AS quotation_id, po.id AS purchase_order_id,
             CONCAT(actor.name, ' ', actor.paternal_lastname) AS registered_by_name,
-            ${correctionsCountSql("employee_debt", "ed.id")} AS corrections_count
+            ${correctionsCountSql("employee_debt", "ed.id")} AS corrections_count,
+            ginv.id AS invoice_id, (ginv.file_name IS NOT NULL) AS invoice_has_file, ginv.series_number AS invoice_series_number
      ${from}
      ORDER BY ed.incurred_at DESC, ed.id DESC
      LIMIT :limit OFFSET :offset`,
@@ -107,6 +121,10 @@ const getEmployeeDebtDetail = async (
       purchase_order_id: row.purchase_order_id,
       registered_by_name: row.registered_by_name,
       corrections_count: Number(row.corrections_count ?? 0),
+      invoice:
+        row.invoice_id === null
+          ? null
+          : { id: Number(row.invoice_id), has_file: Number(row.invoice_has_file) === 1, series_number: row.invoice_series_number },
     };
   });
 

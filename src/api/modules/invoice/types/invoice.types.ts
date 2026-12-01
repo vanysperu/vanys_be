@@ -28,11 +28,28 @@ export interface InvoicePurchaseLine {
   quotation_code: string;
 }
 
+// Gasto general (30-nov): deuda manual a un trabajador o egreso manual de Caja.
+export type GeneralExpenseSource = "employee_debt" | "cash_movement";
+
+// El gasto general que cubre una factura de gasto general.
+export interface InvoiceGeneralExpense {
+  source: GeneralExpenseSource;
+  id: number;
+  description: string | null;
+  date: string; // YYYY-MM-DD
+  amount: number;
+  // Quien pagó (solo en una deuda a un trabajador).
+  worker_name: string | null;
+  // Anulado: su IGV ya no cuenta.
+  cancelled: boolean;
+}
+
 export interface InvoiceDto {
   id: number;
   type: InvoiceType;
-  quotation_id: number;
-  quotation_code: string;
+  // null = factura de un gasto general (sin cotización).
+  quotation_id: number | null;
+  quotation_code: string | null;
   // Todas las cotizaciones que cubre (la principal primero).
   quotation_codes: string[];
   // Compras vigentes de la factura (vacío en una emitida).
@@ -47,6 +64,10 @@ export interface InvoiceDto {
   issue_date: string | null;
   currency: InvoiceCurrency | null;
   total: number | null;
+  // Su IGV se resta del IGV a pagar de Caja (siempre en las de compra).
+  counts_for_igv: boolean;
+  // Solo en una factura de gasto general (30-nov).
+  general_expense: InvoiceGeneralExpense | null;
   // null = junta compras de varias tiendas (solo un admin de empresa, D8).
   business_unit_id: number | null;
   company_id: number;
@@ -156,6 +177,15 @@ export interface LinkPurchasesResult {
   invoice_id: number;
   created: boolean;
   linked_purchase_ids: number[];
+}
+
+// POST /invoice/general-expense (30-nov): la factura de un gasto general.
+export interface GeneralExpenseInvoiceInput {
+  source: GeneralExpenseSource;
+  sourceId: number;
+  details: InvoiceDetailsInput;
+  countsForIgv: boolean;
+  allowDuplicate: boolean;
 }
 
 export interface UploadedInvoiceFile {

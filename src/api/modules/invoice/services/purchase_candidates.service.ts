@@ -47,13 +47,14 @@ export async function listPurchaseCandidatesService(itemId: number, search: stri
   )) as ItemStoreRow[];
   if (!item) throw new AppError(404, "El item no existe");
 
+  // Sin las facturas de gastos generales (quotation_id NULL, 30-nov): no reciben compras.
   const rows = (await DataBase.instance.sequelize.query(
     `SELECT i.id, i.quotation_id, i.description, i.series_number, su.name AS supplier_name, i.file_name, i.created_at,
             TRIM(CONCAT(COALESCE(cr.name, ''), ' ', COALESCE(cr.paternal_lastname, ''))) AS creator_name
      FROM invoice i
      LEFT JOIN supplier su ON su.id = i.supplier_id
      LEFT JOIN \`user\` cr ON cr.id = i.created_by
-     WHERE i.type = 'purchase' AND i.company_id = :companyId AND i.business_unit_id <=> :businessUnitId
+     WHERE i.type = 'purchase' AND i.quotation_id IS NOT NULL AND i.company_id = :companyId AND i.business_unit_id <=> :businessUnitId
        ${search ? `AND ${INVOICE_SEARCH_SQL}` : ""}
      ORDER BY i.created_at DESC, i.id DESC
      LIMIT :limit`,

@@ -6,6 +6,7 @@ import { assertCashPeriodOpen } from "../../../../../core/money/cashPeriod";
 import { createLogService } from "../../../logs/services/create/log.services";
 import { LogAction } from "../../../logs/model/log.model";
 import { filterDebtsInWriteScope } from "../shared/debt_scope.service";
+import { releaseGeneralExpenseInvoice } from "../../../invoice/services/shared/general_expense";
 
 export class EmployeeDebtNotFoundError extends Error {}
 export class EmployeeDebtNotCancellableError extends Error {}
@@ -64,6 +65,9 @@ const cancelManualEmployeeDebt = async ({
 
     const now = nowUtc();
     await debt.update({ status: "cancelled", updated_by: cancelledBy, updated_at: now }, { transaction });
+    // Su factura de gasto general sin archivo se borra (30-nov): no debe
+    // quedar en "Faltan subir" ni contar para el IGV.
+    await releaseGeneralExpenseInvoice("employee_debt", debtId, transaction);
 
     await createLogService(
       {

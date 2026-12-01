@@ -2,7 +2,7 @@ import { Transaction } from "sequelize";
 import { DataBase } from "../../../../../database";
 import { nowUtc } from "../../../../../utils/dateUtils";
 import { AppError } from "../../../../../core/errors/AppError";
-import { InvoiceCurrency, InvoiceType } from "../../model/invoice.model";
+import { InvoiceAttributes, InvoiceCurrency, InvoiceType } from "../../model/invoice.model";
 
 // Datos opcionales de una factura de compra (Sprint 2, ítem 3, D9).
 export interface InvoiceDetails {
@@ -15,6 +15,15 @@ export interface InvoiceDetails {
 
 // Largo de la columna invoice.description.
 const DESCRIPTION_MAX = 255;
+
+// Factura de compra de una orden (puede recibir compras). Las de gastos
+// generales (30-nov) también son de tipo "purchase", pero no tienen cotización.
+export const isPurchaseOrderInvoice = (invoice: Pick<InvoiceAttributes, "type" | "quotation_id">): boolean =>
+  invoice.type === "purchase" && invoice.quotation_id !== null;
+
+// Factura de un gasto general (30-nov): su gasto está en invoice_expense.
+export const isGeneralExpenseInvoice = (invoice: Pick<InvoiceAttributes, "type" | "quotation_id">): boolean =>
+  invoice.type === "purchase" && invoice.quotation_id === null;
 
 /**
  * Deja registrada una factura SIN archivo todavía (pedido explícito del
@@ -31,16 +40,20 @@ export async function registerInvoice({
   purchaseId,
   description,
   details = {},
+  countsForIgv = true,
   actorId,
   transaction,
 }: {
   companyId: number;
   businessUnitId: number | null;
   type: InvoiceType;
-  quotationId: number;
+  // null = factura de un gasto general (30-nov), sin cotización.
+  quotationId: number | null;
   purchaseId: number | null;
   description: string;
   details?: InvoiceDetails;
+  // Solo las de gastos generales pueden no contar para el IGV de compras.
+  countsForIgv?: boolean;
   actorId: number | null;
   transaction: Transaction;
 }): Promise<number> {
@@ -57,6 +70,7 @@ export async function registerInvoice({
       issue_date: details.issueDate ?? null,
       currency: details.currency ?? null,
       total: details.total ?? null,
+      counts_for_igv: countsForIgv,
       description: description.slice(0, DESCRIPTION_MAX),
       file_name: null,
       mime_type: null,
@@ -147,7 +161,8 @@ export async function linkPurchaseToInvoice({
   });
   const invoiceStore = invoice?.business_unit_id === null || invoice?.business_unit_id === undefined ? null : Number(invoice.business_unit_id);
   const sameStore = invoiceStore === businessUnitId;
-  if (!invoice || invoice.type !== "purchase" || Number(invoice.company_id) !== companyId || !sameStore) {
+  // Una factura de gasto general (sin cotización) no recibe compras.
+  if (!invoice || !isPurchaseOrderInvoice(invoice) || Number(invoice.company_id) !== companyId || !sameStore) {
     throw new AppError(
       400,
       "La factura elegida no es una factura de compra de esta empresa y tienda",

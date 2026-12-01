@@ -5,6 +5,7 @@ import { logQuotationEvent } from "../../quotation/services/timeline/quotation_e
 import { InvoiceActor } from "../types/invoice.types";
 import { loadInvoiceForActor } from "./shared/invoice_scope";
 import { LockedPurchase, lockPurchasesForActor } from "./shared/purchase_scope";
+import { isGeneralExpenseInvoice } from "./shared/register_invoice";
 
 /**
  * "No se consiguió la factura" de una factura de compra que quedó con "Falta
@@ -22,6 +23,13 @@ export async function markInvoiceNotObtainedService(invoiceId: number, actor: In
     }
     if (invoice.file_name !== null) {
       throw new AppError(409, "Esta factura ya tiene su archivo: el documento existe", undefined, "INVOICE_HAS_FILE");
+    }
+    // Factura de un gasto general (30-nov): se borra y el gasto queda sin
+    // factura (el vínculo se va solo por ON DELETE CASCADE). No hay cotización
+    // en cuyo historial anotarlo.
+    if (isGeneralExpenseInvoice(invoice)) {
+      await invoice.destroy({ transaction });
+      return { purchases: 0 };
     }
 
     const links = await DataBase.instance.invoice_purchase.findAll({ where: { invoice_id: invoiceId }, transaction });

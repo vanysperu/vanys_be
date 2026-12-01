@@ -16,3 +16,12 @@ export const invoiceDetailsOf = (req: Request): InvoiceDetailsInput => ({
 });
 
 export const allowDuplicateOf = (req: Request): boolean => req.body.allow_duplicate === true || req.body.allow_duplicate === "true";
+
+// "Cuenta para el IGV de compras" (30-nov): JSON o multipart (texto).
+// undefined = no vino (se deja como está o, al registrar, cuenta).
+export const countsForIgvOf = (req: Request): boolean | undefined => {
+  const value: unknown = req.body.counts_for_igv;
+  if (value === true || value === "true") return true;
+  if (value === false || value === "false") return false;
+  return undefined;
+};

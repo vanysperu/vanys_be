@@ -62,7 +62,22 @@ export const linkPurchasesValidator = [
   ...invoiceDetailsRules,
 ];
 
-export const updateInvoiceDetailsValidator = [...invoiceIdValidator, ...invoiceDetailsRules];
+// "Cuenta para el IGV de compras" (30-nov): solo en facturas de gastos generales.
+const countsForIgvRule = body("counts_for_igv")
+  .optional()
+  .isIn([true, false, "true", "false"])
+  .withMessage("counts_for_igv debe ser verdadero o falso");
+
+export const updateInvoiceDetailsValidator = [...invoiceIdValidator, ...invoiceDetailsRules, countsForIgvRule];
+
+// Factura de un gasto general (30-nov): deuda manual a un trabajador o egreso
+// manual de Caja. JSON o multipart (con archivo opcional).
+export const generalExpenseInvoiceValidator = [
+  body("source").isIn(["employee_debt", "cash_movement"]).withMessage("El gasto no es válido"),
+  body("source_id").isInt({ gt: 0 }).withMessage("El gasto no es válido").toInt(),
+  countsForIgvRule,
+  ...invoiceDetailsRules,
+];
 
 export const removeInvoicePurchaseValidator = [
   ...invoiceIdValidator,

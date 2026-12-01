@@ -3,6 +3,7 @@ import { verifyAccess } from "../../../../middlewares/user-access";
 import { allValidator } from "../../../../middlewares/error-validator";
 import { paginationValidator } from "../../../validators/pagination.validator";
 import {
+  generalExpenseInvoiceValidator,
   invoiceIdValidator,
   linkPurchasesValidator,
   listInvoicesValidator,
@@ -25,6 +26,7 @@ import { optionalInvoiceFile } from "../controllers/optional_file";
 import { exportInvoicesController } from "../controllers/export.controller";
 import { markPurchaseInvoiceNotObtainedController } from "../controllers/purchase_not_obtained.controller";
 import { markInvoiceNotObtainedController } from "../controllers/invoice_not_obtained.controller";
+import { registerGeneralExpenseInvoiceController } from "../controllers/register_general_expense.controller";
 
 // Facturas (módulo RBAC `invoice`, ver README.md). Las facturas se crean al
 // registrar una compra o al cerrar una cotización; acá se listan, se les sube
@@ -43,6 +45,16 @@ router.get("/purchase-candidates", verifyAccess, purchaseCandidatesValidator, al
 router.get("/pending-purchases", verifyAccess, paginationValidator, pendingPurchasesValidator, allValidator, listPendingPurchasesController);
 router.post("/link-purchases", verifyAccess, optionalInvoiceFile, linkPurchasesValidator, allValidator, linkPurchasesController);
 router.put("/:id/remove-purchase", verifyAccess, removeInvoicePurchaseValidator, allValidator, removeInvoicePurchaseController);
+// Factura de un gasto general (30-nov): deuda manual a un trabajador o egreso
+// manual de Caja, con su archivo en el mismo paso si se quiere.
+router.post(
+  "/general-expense",
+  verifyAccess,
+  optionalInvoiceFile,
+  generalExpenseInvoiceValidator,
+  allValidator,
+  registerGeneralExpenseInvoiceController
+);
 // "No se consiguió la factura" (29-nov): una compra de la bandeja, o una
 // factura sin archivo con todas sus compras. Dejan de contar para el IGV.
 router.put(

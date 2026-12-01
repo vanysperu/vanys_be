@@ -12,13 +12,18 @@ export interface InvoiceAttributes {
   company_id: number;
   business_unit_id: number | null;
   type: InvoiceType;
-  quotation_id: number;
+  // null = factura de un gasto general (30-nov): no es de ninguna cotización;
+  // su gasto está en invoice_expense.
+  quotation_id: number | null;
   // Datos de la factura de compra (Sprint 2, ítem 3, D9: opcionales).
   supplier_id: number | null;
   series_number: string | null;
   issue_date: string | null;
   currency: InvoiceCurrency | null;
   total: number | null;
+  // Su IGV se resta del IGV a pagar que estima Caja (30-nov). Se elige solo en
+  // las de gastos generales; las de compra siempre cuentan.
+  counts_for_igv: boolean;
   description: string;
   file_name: string | null;
   mime_type: string | null;
@@ -54,12 +59,13 @@ export function InvoiceFactory(sequelize: Sequelize): InvoiceStatic {
       company_id: { type: DataTypes.BIGINT, allowNull: false },
       business_unit_id: { type: DataTypes.BIGINT, allowNull: true },
       type: { type: DataTypes.ENUM("issued", "purchase"), allowNull: false },
-      quotation_id: { type: DataTypes.BIGINT, allowNull: false },
+      quotation_id: { type: DataTypes.BIGINT, allowNull: true },
       supplier_id: { type: DataTypes.BIGINT, allowNull: true },
       series_number: { type: DataTypes.STRING(30), allowNull: true },
       issue_date: { type: DataTypes.DATEONLY, allowNull: true },
       currency: { type: DataTypes.ENUM("PEN", "USD"), allowNull: true },
       total: { type: DataTypes.DECIMAL(12, 2), allowNull: true },
+      counts_for_igv: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: true },
       description: { type: DataTypes.STRING(255), allowNull: false },
       file_name: { type: DataTypes.STRING(255), allowNull: true },
       mime_type: { type: DataTypes.STRING(100), allowNull: true },

@@ -65,7 +65,8 @@ export async function exportIgvBreakdownService(
           excelDate(line.issue_date ?? line.first_spent_at),
           line.supplier_name ?? "",
           line.products.join(", "),
-          line.quotation_ids.map(quotationCodeOf).join(", "),
+          // Factura de un gasto general (30-nov): no es de ninguna cotización.
+          line.general_expense ? "Gasto general" : line.quotation_ids.map(quotationCodeOf).join(", "),
           line.amount,
           line.base,
           line.igv,

@@ -200,3 +200,9 @@ cambió + nombres del momento) y escribe `log`. Sin cambios → 400
 ## Notas
 - No existe una entidad "empleado" separada: el trabajador a quien se le
   debe ES un `user` (mismo criterio que `purchase_order.assigned_to`).
+
+## Factura de una deuda manual (30-nov-2026)
+- Una deuda **manual** (un gasto que el trabajador pagó con su plata, p. ej. una cena con inversionistas) puede
+  llevar su factura de compra: botón "Factura" en el detalle del trabajador. Se registra en el módulo `invoice`
+  (`POST /invoice/general-expense`, ver su README) y el detalle trae `invoice: { id, has_file, series_number }`.
+- Anular la deuda borra su factura si no tiene archivo (`releaseGeneralExpenseInvoice`, misma transacción).

@@ -707,6 +707,38 @@ Validación:
   recuerda lo plegado (21b).
 - `grulla_s2_dev` ya tiene el seeder 20261130100000.
 
+## Facturas de gastos generales — 30-nov (rama `feature/facturas-gastos-generales`, sale de `main` 1.10.1)
+
+Pedido del usuario: "ingresé una deuda de personal (una cena con inversionistas, se pidió factura) y no me dio
+opción de colocarle factura". Decisiones del usuario:
+- **Alcance:** los gastos generales, es decir deudas manuales a personal y egresos manuales de Caja (no los gastos
+  de cotización).
+- **IGV:** se elige en cada factura ("Cuenta para el IGV de compras", marcada por defecto).
+
+Qué se hizo:
+- **Dónde está el botón:** "Factura" en cada deuda manual (detalle del trabajador en Deudas a personal) y en cada
+  egreso manual o deuda manual de Caja.
+- **Qué se registra:** proveedor, serie-número, fecha, total (arranca con el monto del gasto), la casilla del IGV y
+  el archivo (ahora o después).
+- **Después de registrarla:** la fila muestra "Factura" o "Falta subir", y el archivo se puede subir desde ahí.
+- **En Facturas → De compra:** columna "Origen" con "Gasto general" y quién pagó, la casilla del IGV en "Compras y
+  datos", y "No se consiguió la factura".
+- **En Caja:** el IGV del gasto entra en el IGV de compras del mes, y "¿Cómo se calculó?" lo muestra como
+  "Gasto general".
+- **Anular el gasto:** borra su factura si no tiene archivo; si tiene archivo, se queda pero deja de contar.
+
+Cambios de base:
+- Migración `20261130110000`: `invoice.quotation_id` pasa a opcional, se agrega `invoice.counts_for_igv` y la
+  tabla `invoice_expense`.
+- Seeder `20261130110100` (recurso 375).
+- Ya aplicados en `grulla_s2_dev`. La migración se probó de ida, de vuelta y otra vez de ida.
+
+Validación:
+- jest nuevo `general-expense-invoice.test.ts` 5/5.
+- 20 suites relacionadas, 212 pruebas en verde: Caja, cierres, deudas, facturas, IGV, Excel y estadísticas.
+- E2E completo 63/63, con el paso nuevo 18b (factura de un egreso de Caja que suma al IGV y sale en Facturas).
+- `tsc` de los dos repos en verde.
+
 ## Para revisar con el usuario
 
 - Motivos por caso (confirmar con el contador): la precarga usa 01 desde una cotización y 04 desde
