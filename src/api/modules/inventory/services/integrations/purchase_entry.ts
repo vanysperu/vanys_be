@@ -20,6 +20,7 @@ export const createPurchaseEntry = async ({
   note,
   lotCode = null,
   expiryDate = null,
+  supplierId = null,
   actorId,
   transaction,
 }: {
@@ -34,6 +35,8 @@ export const createPurchaseEntry = async ({
   // (obligatorio si el almacén controla vencimientos y el producto es perecible).
   lotCode?: string | null;
   expiryDate?: string | null;
+  // Proveedor de la compra (02-dic): el ingreso queda con ese proveedor.
+  supplierId?: number | null;
   actorId: number | null;
   transaction: Transaction;
 }): Promise<number> => {
@@ -58,7 +61,7 @@ export const createPurchaseEntry = async ({
       number,
       status: "posted",
       document_date: todayInBusinessTz(),
-      supplier_id: null,
+      supplier_id: supplierId,
       client_id: null,
       quotation_id: null,
       reversal_of_id: null,

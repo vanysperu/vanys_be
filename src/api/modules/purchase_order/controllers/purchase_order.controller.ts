@@ -151,7 +151,7 @@ export const updatePurchaseOrderItemStatusController = asyncHandler(async (req: 
 export const createPurchaseOrderItemPurchaseController = asyncHandler(async (req: Request, res: Response) => {
   const user = req.user as IToken;
   const { itemId } = req.params;
-  const { quantity, amount, notes, funding_source, paid_by_user_id, allow_exceed, payment_account_id, operation_number, has_invoice, invoice_pending, invoice_id, warehouse_id, lot_code, expiry_date } = req.body;
+  const { quantity, amount, notes, funding_source, paid_by_user_id, allow_exceed, payment_account_id, operation_number, has_invoice, invoice_pending, invoice_id, warehouse_id, lot_code, expiry_date, supplier_id } = req.body;
   // "Ingresar al almacén" (Sprint 2, ítem 2): solo uno que el usuario opera.
   const warehouseId = Number(warehouse_id) > 0 ? Number((await findWarehouseForCaller(Number(warehouse_id), req.user as IToken, "write")).id) : undefined;
 
@@ -183,6 +183,8 @@ export const createPurchaseOrderItemPurchaseController = asyncHandler(async (req
       warehouseId,
       lotCode: warehouseId && typeof lot_code === "string" ? lot_code : null,
       expiryDate: warehouseId && typeof expiry_date === "string" && expiry_date ? expiry_date : null,
+      // Proveedor al que se le compró (02-dic, opcional).
+      supplierId: Number(supplier_id) > 0 ? Number(supplier_id) : null,
       createdBy: user.userId,
     });
   } catch (err: unknown) {
@@ -218,12 +220,25 @@ export const findPurchaseController = asyncHandler(async (req: Request, res: Res
 // PUT /purchase-order/purchase/update/:id — corrige una compra.
 export const correctPurchaseController = asyncHandler(async (req: Request, res: Response) => {
   const user = req.user as IToken;
-  const { amount, quantity, funding_source, paid_by_user_id, payment_account_id, operation_number, spent_at, allow_exceed, has_invoice, invoice_id, reason } =
+  const { amount, quantity, funding_source, paid_by_user_id, payment_account_id, operation_number, spent_at, allow_exceed, has_invoice, invoice_id, supplier_id, reason } =
     req.body;
 
   const result = await correctPurchase({
     purchaseId: Number(req.params.id),
-    input: { amount, quantity, funding_source, paid_by_user_id, payment_account_id, operation_number, spent_at, allow_exceed, has_invoice, invoice_id, reason },
+    input: {
+      amount,
+      quantity,
+      funding_source,
+      paid_by_user_id,
+      payment_account_id,
+      operation_number,
+      spent_at,
+      allow_exceed,
+      has_invoice,
+      invoice_id,
+      supplier_id,
+      reason,
+    },
     scope: resolveWriteScope(user),
     updatedBy: user.userId,
   });

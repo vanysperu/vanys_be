@@ -35,6 +35,8 @@ export async function exportPurchaseOrdersService(
       const livePurchases = item.purchases.filter((purchase) => !purchase.is_deleted);
       const boughtQuantity = livePurchases.reduce((sum, purchase) => sum + Number(purchase.quantity), 0);
       const boughtAmount = livePurchases.reduce((sum, purchase) => sum + Number(purchase.amount), 0);
+      // Proveedores de las compras vigentes (02-dic), sin repetir.
+      const suppliers = [...new Set(livePurchases.map((purchase) => purchase.supplier_name).filter((name): name is string => Boolean(name)))];
       return [
         `OC-${String(order.id).padStart(4, "0")}`,
         date,
@@ -50,6 +52,7 @@ export async function exportPurchaseOrdersService(
         ITEM_STATUS_LABEL[item.status] ?? item.status,
         boughtQuantity,
         excelMoney(boughtAmount),
+        suppliers.join(", "),
       ];
     });
   });
@@ -72,6 +75,7 @@ export async function exportPurchaseOrdersService(
       { header: "Estado producto", width: 15 },
       { header: "Comprado (cant.)", type: "number", width: 15 },
       { header: "Monto comprado", type: "money", width: 15 },
+      { header: "Proveedores", width: 28 },
     ],
     rows,
   };

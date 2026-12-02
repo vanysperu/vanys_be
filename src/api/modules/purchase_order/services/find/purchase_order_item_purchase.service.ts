@@ -16,6 +16,9 @@ export interface PurchaseListItem {
   funding_source: FundingSource;
   paid_by_user_id: number | null;
   paid_by_user_name: string | null;
+  // Proveedor al que se le compró (02-dic); null = sin indicar.
+  supplier_id: number | null;
+  supplier_name: string | null;
   is_deleted: boolean;
   spent_at: string;
   payment_account_id: number | null;
@@ -59,6 +62,8 @@ interface RawPurchaseRow {
   funding_source: FundingSource;
   paid_by_user_id: number | string | null;
   paid_by_user_name: string | null;
+  supplier_id: number | string | null;
+  supplier_name: string | null;
   is_deleted: number | boolean;
   spent_at: string;
   payment_account_id: number | string | null;
@@ -93,7 +98,7 @@ const toNullableNumber = (value: number | string | null): number | null => (valu
 const PURCHASE_COLUMNS_SQL = `
   pop.id, pop.purchase_order_item_id, pop.quotation_expense_id, pop.quantity, pop.amount,
   pop.funding_source, pop.paid_by_user_id, CONCAT_WS(' ', pu.name, pu.paternal_lastname) AS paid_by_user_name,
-  pop.is_deleted, DATE_FORMAT(qe.spent_at, '%Y-%m-%d') AS spent_at, qe.payment_account_id,
+  pop.supplier_id, sup.name AS supplier_name, pop.is_deleted, DATE_FORMAT(qe.spent_at, '%Y-%m-%d') AS spent_at, qe.payment_account_id,
   pa.name AS payment_account_name, qe.operation_number, ed.id AS debt_id, ed.amount AS debt_amount,
   ed.paid_amount AS debt_paid_amount, ed.status AS debt_status,
   ${correctionsCountSql("quotation_expense", "pop.quotation_expense_id")} AS corrections_count,
@@ -106,6 +111,7 @@ const PURCHASE_COLUMNS_SQL = `
 const PURCHASE_JOINS_SQL = `
   INNER JOIN quotation_expense qe ON qe.id = pop.quotation_expense_id
   LEFT JOIN \`user\` pu ON pu.id = pop.paid_by_user_id
+  LEFT JOIN supplier sup ON sup.id = pop.supplier_id
   LEFT JOIN general_variable pa ON pa.id = qe.payment_account_id
   LEFT JOIN employee_debt ed ON ed.purchase_order_item_purchase_id = pop.id AND ed.status <> 'cancelled'
   LEFT JOIN invoice_purchase ip ON ip.purchase_id = pop.id
@@ -120,6 +126,8 @@ const mapListRow = (row: RawPurchaseRow): PurchaseListItem => ({
   funding_source: row.funding_source,
   paid_by_user_id: toNullableNumber(row.paid_by_user_id),
   paid_by_user_name: row.paid_by_user_name || null,
+  supplier_id: toNullableNumber(row.supplier_id),
+  supplier_name: row.supplier_name,
   is_deleted: Boolean(Number(row.is_deleted)),
   spent_at: row.spent_at,
   payment_account_id: toNullableNumber(row.payment_account_id),

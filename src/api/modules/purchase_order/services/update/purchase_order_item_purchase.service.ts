@@ -47,6 +47,7 @@ import {
   sumPurchasedQuantity,
 } from "../shared/purchase_order_status.service";
 import { assertMoneyScale, getCompanyMoneyScale } from "../../../../../core/money/company_money_scale";
+import { assertPurchaseSupplier, supplierNameOf } from "../shared/purchase_supplier";
 
 // Campos corregibles de una compra. NO: el item ni la cotización (una compra
 // de otro producto es otra compra: se anula y se registra la correcta).
@@ -58,6 +59,8 @@ export const CORRECTABLE_PURCHASE_FIELDS = [
   "payment_account_id",
   "operation_number",
   "spent_at",
+  // Proveedor al que se le compró (02-dic): no mueve dinero.
+  "supplier_id",
 ] as const;
 
 export type CorrectablePurchaseField = (typeof CORRECTABLE_PURCHASE_FIELDS)[number];
@@ -71,6 +74,7 @@ type PurchaseSnapshot = {
   payment_account_id: number | null;
   operation_number: string | null;
   spent_at: string;
+  supplier_id: number | null;
 };
 
 // `undefined` = se queda como está. `payment_account_id: null` = efectivo.
@@ -82,6 +86,8 @@ export interface CorrectPurchaseInput {
   payment_account_id?: number | string | null;
   operation_number?: string | null;
   spent_at?: string;
+  // null = sin proveedor.
+  supplier_id?: number | string | null;
   // true = ya se confirmó subir la cantidad por encima de lo que falta.
   allow_exceed?: boolean;
   // ¿Llevaba factura? undefined = no se toca. Con true e invoice_id, la compra
@@ -113,6 +119,7 @@ const snapshotOf = ({ purchase, expense }: LockedPurchase): PurchaseSnapshot => 
   payment_account_id: toNullableId(expense.payment_account_id),
   operation_number: toNullableText(expense.operation_number),
   spent_at: toDateOnlyString(expense.spent_at),
+  supplier_id: toNullableId(purchase.supplier_id),
 });
 
 /**
@@ -132,6 +139,7 @@ const requestedSnapshot = (previous: PurchaseSnapshot, input: CorrectPurchaseInp
     quantity: input.quantity === undefined ? undefined : Number(input.quantity),
     funding_source: input.funding_source,
     spent_at: input.spent_at,
+    supplier_id: input.supplier_id === undefined ? undefined : toNullableId(input.supplier_id),
   });
   const requestedAccount = input.payment_account_id === undefined ? undefined : toNullableId(input.payment_account_id);
   const requestedPaidBy = input.paid_by_user_id === undefined ? undefined : toNullableId(input.paid_by_user_id);
@@ -204,7 +212,10 @@ const buildValues = async (
   const withPaidBy = changed.includes("paid_by_user_id")
     ? { ...withAccount, paid_by_user_name: await userDisplayName(asNullableNumber(snapshot.paid_by_user_id), transaction) }
     : withAccount;
-  const withDebt = includeDebt ? { ...withPaidBy, ...debt } : withPaidBy;
+  const withSupplier = changed.includes("supplier_id")
+    ? { ...withPaidBy, supplier_name: await supplierNameOf(asNullableNumber(snapshot.supplier_id), transaction) }
+    : withPaidBy;
+  const withDebt = includeDebt ? { ...withSupplier, ...debt } : withSupplier;
   return invoiceStatus === null ? withDebt : { ...withDebt, invoice_status: invoiceStatus };
 };
 
@@ -377,6 +388,9 @@ export async function correctPurchase({
         transaction,
       });
     }
+    // Un proveedor nuevo tiene que ser de la empresa de la orden y estar activo
+    // (el que ya tenía se conserva aunque después se haya deshabilitado).
+    if (changed.includes("supplier_id")) await assertPurchaseSupplier(next.supplier_id, Number(purchaseOrder.company_id), transaction);
     const workerChanged = changed.includes("paid_by_user_id") || changed.includes("funding_source");
     if (next.funding_source === "employee" && workerChanged) {
       await assertEmployeeAvailable(next.paid_by_user_id, purchaseOrder.company_id, transaction);
@@ -407,6 +421,7 @@ export async function correctPurchase({
         quantity: next.quantity,
         funding_source: next.funding_source,
         paid_by_user_id: next.paid_by_user_id,
+        supplier_id: next.supplier_id,
         ...audit,
       },
       { where: { id: purchaseId }, transaction }
@@ -442,6 +457,7 @@ export async function correctPurchase({
       businessUnitId: locked.businessUnitId === null ? null : Number(locked.businessUnitId),
       quotationId: Number(purchaseOrder.quotation_id),
       description: `${locked.productName} × ${next.quantity}`,
+      supplierId: next.supplier_id,
       actorId: updatedBy,
       transaction,
     });

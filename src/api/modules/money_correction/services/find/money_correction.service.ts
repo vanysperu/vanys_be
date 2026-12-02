@@ -60,6 +60,9 @@ export const MONEY_CORRECTION_VALUE_KEYS: Record<MoneyCorrectionSource, readonly
     "funding_source",
     "paid_by_user_id",
     "paid_by_user_name",
+    // Proveedor de la compra (02-dic).
+    "supplier_id",
+    "supplier_name",
     "debt_amount",
     "debt_status",
     ANNULMENT_KEY,

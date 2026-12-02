@@ -138,3 +138,31 @@ su estado (`pending`/`purchased`) se calcula solo a partir de sus items.
   (`product_photos.ts`), una vez por producto; si una falla, el PDF sale igual. Respeta
   `product_images_enabled`. Mismo alcance de lectura que el detalle de la orden.
 - Fuentes, estilos base y encabezado compartidos con el PDF de la cotización en `core/pdf/pdf_shared.ts`.
+
+## Proveedor de cada compra (02-dic-2026)
+
+Pedido del usuario: "cuando tiene una orden de compra también debes poder seleccionar a qué proveedor le
+compraste".
+
+| Método | Ruta                                          | Acción                                      | Recurso RBAC                                    |
+|--------|-----------------------------------------------|---------------------------------------------|-------------------------------------------------|
+| GET    | /purchase-order/item/:itemId/supplier-options | proveedores para elegir (paginado, `search`) | purchase_order.item.supplierOptions.endpoint    |
+
+- Columna `purchase_order_item_purchase.supplier_id` (opcional, FK a `supplier`, RESTRICT; migración
+  `20261202120000-purchase-supplier.js`). Las compras anteriores quedan sin proveedor.
+- `POST .../purchases` y `PUT /purchase/update/:id` aceptan `supplier_id` (null = sin proveedor). Tiene que ser un
+  proveedor ACTIVO de la empresa de la orden: si no, `400 SUPPLIER_NOT_FOUND` (mismo código que las facturas). Al
+  corregir solo se valida si cambia: una compra conserva su proveedor aunque después se deshabilite.
+- Corregir el proveedor no mueve dinero (en un mes cerrado no deja ajuste) y queda en el historial con
+  `supplier_id` y `supplier_name` del momento.
+- La factura NUEVA que se registra con la compra (o al corregirla) nace con el proveedor de la compra; sumar la
+  compra a una factura ya registrada no le cambia el proveedor. El ingreso al almacén ("Ingresar al almacén")
+  también queda con ese proveedor (`stock_document.supplier_id`).
+- Las compras del listado y del detalle traen `supplier_id` y `supplier_name`; el Excel de órdenes suma la columna
+  "Proveedores" (los de las compras vigentes de cada producto, sin repetir).
+- `supplier-options`: los proveedores activos de la empresa de la orden (la empresa sale del item, nunca del
+  frontend), por nombre, con búsqueda por nombre, nombre comercial o documento, y solo id, nombre, nombre comercial
+  y documento. Mismo alcance que registrar la compra (`assertCanTouchPurchaseOrderItem`). Lo reciben quienes
+  registran o corrigen compras (seeder `20261202120100-seed-purchase-supplier-options-resource.js`): así el Gestor
+  y el Especialista eligen el proveedor sin ver el módulo Proveedores, que sigue siendo de los administradores
+  (crear un proveedor nuevo con "+" exige `supplier.create.button`).

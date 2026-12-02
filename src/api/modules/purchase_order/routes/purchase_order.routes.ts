@@ -10,6 +10,7 @@ import {
   purchaseIdValidator,
   annulPurchaseValidator,
   purchaseOrderIdValidator,
+  supplierOptionsValidator,
   updatePurchaseOrderItemStatusValidator,
   warehouseOptionsValidator,
 } from "../validators/purchase_order.validator";
@@ -27,6 +28,7 @@ import {
 } from "../controllers/purchase_order.controller";
 import { exportPurchaseOrdersController } from "../controllers/export.controller";
 import { purchaseOrderPdfController } from "../controllers/pdf.controller";
+import { getPurchaseSupplierOptionsController } from "../controllers/supplier_options.controller";
 
 export const router: Router = Router();
 
@@ -58,6 +60,15 @@ router.put(
 );
 // Almacenes a los que puede ingresar la compra ("Ingresar al almacén").
 router.get("/item/:itemId/warehouse-options", verifyAccess, warehouseOptionsValidator, allValidator, getPurchaseWarehouseOptionsController);
+// Proveedores para elegir a quién se le compró (02-dic).
+router.get(
+  "/item/:itemId/supplier-options",
+  verifyAccess,
+  supplierOptionsValidator,
+  paginationValidator,
+  allValidator,
+  getPurchaseSupplierOptionsController
+);
 router.post(
   "/item/:itemId/purchases",
   verifyAccess,

@@ -126,6 +126,7 @@ export async function applyPurchaseInvoiceChange({
   businessUnitId,
   quotationId,
   description,
+  supplierId = null,
   actorId,
   transaction,
 }: {
@@ -136,12 +137,24 @@ export async function applyPurchaseInvoiceChange({
   businessUnitId: number | null;
   quotationId: number;
   description: string;
+  // Proveedor de la compra (02-dic): la factura nueva nace con ese proveedor.
+  supplierId?: number | null;
   actorId: number | null;
   transaction: Transaction;
 }): Promise<number | null> {
   if (change.kind === "none") return currentInvoiceId;
   if (change.kind === "create") {
-    return registerInvoice({ companyId, businessUnitId, type: "purchase", quotationId, purchaseId, description, actorId, transaction });
+    return registerInvoice({
+      companyId,
+      businessUnitId,
+      type: "purchase",
+      quotationId,
+      purchaseId,
+      description,
+      details: { supplierId },
+      actorId,
+      transaction,
+    });
   }
 
   if (currentInvoiceId !== null) await DataBase.instance.invoice_purchase.destroy({ where: { purchase_id: purchaseId }, transaction });

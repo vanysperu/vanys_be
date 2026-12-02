@@ -15,6 +15,7 @@ import { resolvePaymentAccountId } from "../../../variable_general/services/shar
 import { linkPurchaseToInvoice, registerInvoice } from "../../../invoice/services/shared/register_invoice";
 import { assertQuotationIsActive } from "../../../quotation/services/shared/active_quotation";
 import { assertMoneyScale, getCompanyMoneyScale } from "../../../../../core/money/company_money_scale";
+import { assertPurchaseSupplier } from "../shared/purchase_supplier";
 
 // Igual que en purchase_order.service.ts: el `include` anidado
 // (quotationItem -> product) no está declarado en `PurchaseOrderItemModel`
@@ -74,17 +75,21 @@ export interface CreatePurchaseOrderItemPurchaseInput {
   // Con almacén de lotes: lote (opcional) y vencimiento (perecibles).
   lotCode?: string | null;
   expiryDate?: string | null;
+  // Proveedor al que se le compró (02-dic, opcional): de la empresa de la orden.
+  supplierId?: number | null;
   createdBy?: number;
 }
 
 // Factura de una compra: la suma a una ya registrada (misma empresa y tienda)
-// o registra una nueva. Devuelve el id de la factura.
+// o registra una nueva, con el proveedor de la compra. Devuelve el id de la
+// factura.
 async function invoiceForPurchase({
   existingInvoiceId,
   purchaseId,
   companyId,
   quotationId,
   description,
+  supplierId,
   actorId,
   transaction,
 }: {
@@ -93,6 +98,7 @@ async function invoiceForPurchase({
   companyId: number;
   quotationId: number;
   description: string;
+  supplierId: number | null;
   actorId: number | null;
   transaction: Transaction;
 }): Promise<number> {
@@ -100,7 +106,17 @@ async function invoiceForPurchase({
   const storeId = quotation?.business_unit_id;
   const businessUnitId = storeId === null || storeId === undefined ? null : Number(storeId);
   if (!existingInvoiceId) {
-    return registerInvoice({ companyId, businessUnitId, type: "purchase", quotationId, purchaseId, description, actorId, transaction });
+    return registerInvoice({
+      companyId,
+      businessUnitId,
+      type: "purchase",
+      quotationId,
+      purchaseId,
+      description,
+      details: { supplierId },
+      actorId,
+      transaction,
+    });
   }
   await linkPurchaseToInvoice({ invoiceId: existingInvoiceId, purchaseId, companyId, businessUnitId, actorId, transaction });
   return existingInvoiceId;
@@ -128,6 +144,7 @@ const createPurchaseOrderItemPurchase = async ({
   warehouseId,
   lotCode,
   expiryDate,
+  supplierId = null,
   createdBy,
 }: CreatePurchaseOrderItemPurchaseInput) => {
   const transaction = await DataBase.instance.sequelize.transaction();
@@ -162,6 +179,7 @@ const createPurchaseOrderItemPurchase = async ({
     await assertQuotationIsActive(purchaseOrder.quotation_id, "registrar una compra", transaction);
     // Decimales de la empresa (02-dic, "Montos con 4 decimales").
     assertMoneyScale(await getCompanyMoneyScale(purchaseOrder.company_id, transaction), [{ value: amount, label: "El monto" }]);
+    await assertPurchaseSupplier(supplierId, Number(purchaseOrder.company_id), transaction);
 
     // La cuenta tiene que ser de la empresa DUEÑA de la orden y estar activa.
     // Con plata del trabajador queda sin cuenta: el egreso de la empresa es la
@@ -236,6 +254,7 @@ const createPurchaseOrderItemPurchase = async ({
         amount,
         funding_source: fundingSource,
         paid_by_user_id: fundingSource === "employee" ? paidByUserId ?? null : null,
+        supplier_id: supplierId,
         // Con factura pasa a "linked" al vincularla (abajo, misma transacción).
         invoice_status: invoicePending ? "pending" : "not_required",
         is_deleted: false,
@@ -290,6 +309,7 @@ const createPurchaseOrderItemPurchase = async ({
           companyId: Number(purchaseOrder.company_id),
           quotationId: Number(purchaseOrder.quotation_id),
           description: `${productName} × ${quantity}`,
+          supplierId,
           actorId: createdBy ?? null,
           transaction,
         })
@@ -311,6 +331,7 @@ const createPurchaseOrderItemPurchase = async ({
         note: `Compra de la orden #${item.purchase_order_id}: ${quotationItem.product.name} × ${quantity}`,
         lotCode: lotCode ?? null,
         expiryDate: expiryDate ?? null,
+        supplierId,
         actorId: createdBy ?? null,
         transaction,
       });

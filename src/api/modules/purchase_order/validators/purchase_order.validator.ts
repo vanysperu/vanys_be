@@ -1,4 +1,4 @@
-import { body, param } from "express-validator";
+import { body, param, query } from "express-validator";
 import { moneyAmountRule, moneyDateRule } from "../../../../core/validators/money.validator";
 import {
   correctionHistoryValidator,
@@ -47,11 +47,23 @@ export const updatePurchaseOrderItemStatusValidator = [
 // GET /purchase-order/item/:itemId/warehouse-options
 export const warehouseOptionsValidator = [itemIdParamValidator];
 
+// GET /purchase-order/item/:itemId/supplier-options?page&limit&search (02-dic)
+export const supplierOptionsValidator = [
+  itemIdParamValidator,
+  query("search").optional().isString().isLength({ max: 100 }).withMessage("La búsqueda admite hasta 100 caracteres"),
+];
+
+// Proveedor de la compra (02-dic), opcional: null = sin proveedor. Que sea de
+// la empresa de la orden y esté activo lo valida el service.
+const supplierIdRule = () =>
+  body("supplier_id").optional({ values: "null" }).isInt({ gt: 0 }).withMessage("El proveedor elegido no es válido").toInt();
+
 export const createPurchaseOrderItemPurchaseValidator = [
   itemIdParamValidator,
   body("quantity").isInt({ gt: 0 }).withMessage("La cantidad comprada debe ser un número entero positivo"),
   moneyAmountRule("amount"),
   body("notes").optional({ values: "null" }).isString().isLength({ max: 500 }).withMessage("Máximo 500 caracteres"),
+  supplierIdRule(),
   // Cuenta de la empresa desde la que se pagó (vacío = efectivo). Que sea de
   // la empresa de la orden y esté activa lo valida el service. Si la pagó un
   // trabajador con su plata, no sale de ninguna cuenta de la empresa: ese
@@ -164,6 +176,7 @@ export const correctPurchaseValidator = [
   body("paid_by_user_id").optional({ values: "null" }).isInt({ gt: 0 }).withMessage("El trabajador debe ser un id válido"),
   body("payment_account_id").optional({ values: "null" }).isInt({ gt: 0 }).withMessage("La cuenta seleccionada no es válida"),
   operationNumberRule(),
+  supplierIdRule(),
   moneyDateRule("spent_at", "La fecha de la compra no es válida", { onlyIf: presentIn("spent_at") }),
   body("allow_exceed").optional().isBoolean().withMessage("allow_exceed debe ser verdadero o falso"),
   // ¿Llevaba factura? invoice_id = pasarla a esa factura ya registrada.

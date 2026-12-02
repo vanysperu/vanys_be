@@ -16,6 +16,8 @@ export interface PurchaseOrderItemPurchaseAttributes {
   // paid_by_user_id como acreedor (ver purchase_order_item_purchase.service.ts).
   funding_source: FundingSource;
   paid_by_user_id: number | null;
+  // Proveedor al que se le compró (02-dic, opcional): de la empresa de la orden.
+  supplier_id: number | null;
   invoice_status: PurchaseInvoiceStatus;
   // Compra anulada (de una sola vía): deja de contar para el estado del item
   // y de la orden; su gasto también queda anulado y su deuda cancelada.
@@ -52,6 +54,7 @@ export function PurchaseOrderItemPurchaseFactory(sequelize: Sequelize): Purchase
       amount: { type: DataTypes.DECIMAL(12, 4), allowNull: false },
       funding_source: { type: DataTypes.ENUM("company", "employee"), allowNull: false, defaultValue: "company" },
       paid_by_user_id: { type: DataTypes.BIGINT, allowNull: true },
+      supplier_id: { type: DataTypes.BIGINT, allowNull: true },
       invoice_status: { type: DataTypes.ENUM("linked", "pending", "not_required"), allowNull: false, defaultValue: "not_required" },
       is_deleted: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: false },
       created_by: { type: DataTypes.BIGINT, allowNull: true },
