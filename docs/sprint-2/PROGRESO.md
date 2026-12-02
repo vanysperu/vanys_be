@@ -844,6 +844,8 @@ Validación:
 
 ## Montos a 2 decimales con precios a 4 — 02-dic (rama `feature/montos-2-decimales`, sale de `main` 1.12.0)
 
+En `main` como **1.13.0 / 0.13.0** (02-dic; producción ya tenía la 1.12.0). Guía: [RELEASE-1.13.md](RELEASE-1.13.md).
+
 Pedido del usuario (con captura de una cotización que salía en S/ 180.0019): "trabajamos con precios de 4
 decimales pero las cotizaciones nos gustan que salgan a 2 decimales el total, que sea configurable". Alcance elegido
 por el usuario: **todo menos el precio unitario**.
