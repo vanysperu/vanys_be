@@ -870,7 +870,9 @@ Validación:
   montos a 2 decimales" (vista previa "S/ 0.5817 c/u" y subtotal "S/ 193.71", catálogo a 4 y Caja a 2).
 - `tsc` y oxlint de los dos repos sin errores nuevos.
 
-## Proveedor en las compras y gráfica de crecimiento — 02-dic (rama `feature/proveedor-en-compras`, sale de `main` 1.13.0)
+## Proveedor en las compras y gráfica de crecimiento — 02-dic (rama `feature/proveedor-en-compras`, sale de `main` 1.13.0)
+
+En `main` como **1.14.0 / 0.14.0** (02-dic; producción ya tenía la 1.13.0). Guía: [RELEASE-1.14.md](RELEASE-1.14.md).
 
 Pedidos del usuario:
 - "Cuando tiene una orden de compra también debes poder seleccionar a qué proveedor le compraste."
