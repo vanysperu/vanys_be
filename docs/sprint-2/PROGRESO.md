@@ -799,6 +799,8 @@ Validación:
 
 ## Montos con 4 decimales por empresa — 02-dic (rama `feature/montos-4-decimales`, sobre `feature/vigencia-cotizaciones`)
 
+En `main` como **1.12.0 / 0.12.0** (02-dic), junto con la vigencia por empresa. Guía: [RELEASE-1.12.md](RELEASE-1.12.md).
+
 Pedido del usuario: "que a las empresas les podamos dejar ingresar y trabajar a 4 decimales, pero que sea algo que se
 le habilite a la empresa". Alcance elegido por el usuario: **todo el dinero** (se le advirtió que bancos y SUNAT
 trabajan en céntimos).
