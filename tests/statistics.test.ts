@@ -169,6 +169,8 @@ describe("Módulo de estadísticas", () => {
       won: 1100,
       income: 450,
       expenses: 180,
+      quotation_expenses: expect.any(Number),
+      other_expenses: expect.any(Number),
       adjustments: 0,
     });
   });

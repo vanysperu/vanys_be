@@ -98,3 +98,28 @@ dos o ninguno; por defecto los últimos 30 días; máximo 3 años),
   reposiciones a trabajadores, cada tipo de egreso manual y "Valores de meses cerrados".
   El nombre de un tipo manual sale del catálogo `cash_movement_type` (el de la empresa pisa
   al global).
+
+## Crecimiento de la empresa (02-dic-2026)
+
+Pedido del usuario: "un gráfico de líneas bonito que se vea cómo va creciendo la empresa comparado con el mes
+anterior y con los años, que se puedan modificar las fechas, que deje claro cómo aumentamos en gastos, entradas,
+egresos y ganancia neta del mes, que se pueda personalizar bastante y sea grande".
+
+| Método | Ruta               | Acción                          | Recurso RBAC                 |
+|--------|--------------------|---------------------------------|------------------------------|
+| GET    | /statistics/growth | crecimiento mes a mes (lectura) | statistics.growth.endpoint   |
+
+- Parámetros: `from`/`to` (AAAA-MM, los dos o ninguno; por defecto los últimos 12 meses; máximo 60 meses),
+  `businessUnitId` y `companyId` con el mismo alcance que el tablero.
+- Un registro por mes (con ceros si no hubo movimiento): `income`, `expenses` (y su desglose
+  `quotation_expenses` = compras y gastos de cotizaciones pagados por la empresa, `other_expenses` = reposiciones,
+  egresos manuales y valores de meses cerrados), `result`, `igv_payable`, `net_after_igv` (ganancia neta) y `won`
+  (ventas ganadas por fecha de emisión). Sale de `getPeriodFinances`: los MISMOS números del resumen del mes de
+  Caja y de Cierres (cubierto por prueba, `tests/statistics-growth.test.ts`).
+- `trend[]` del tablero también trae ahora `quotation_expenses` y `other_expenses` (expenses = la suma).
+- Lo recibe quien ve el tablero (seeder `20261202130100-seed-statistics-growth-resource.js`, `grantLike`
+  `statistics.overview.endpoint`).
+- Frontend (`GrowthChart`): "Mes a mes" (las métricas que se elijan, el mes del año anterior punteado, resumen del
+  último mes contra el mes anterior y el mismo mes del año anterior) y "Comparar años" (una métrica, hasta 5 años
+  de enero a diciembre, con el total de cada año a la fecha). Colores fijos por métrica de la paleta validada
+  (`--viz-series-1..8`), leyenda y vista de tabla.

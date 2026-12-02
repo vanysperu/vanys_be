@@ -870,6 +870,42 @@ Validación:
   montos a 2 decimales" (vista previa "S/ 0.5817 c/u" y subtotal "S/ 193.71", catálogo a 4 y Caja a 2).
 - `tsc` y oxlint de los dos repos sin errores nuevos.
 
+## Proveedor en las compras y gráfica de crecimiento — 02-dic (rama `feature/proveedor-en-compras`, sale de `main` 1.13.0)
+
+Pedidos del usuario:
+- "Cuando tiene una orden de compra también debes poder seleccionar a qué proveedor le compraste."
+- "Un gráfico de líneas bonito que se vea cómo va creciendo la empresa comparado con el mes anterior y con los años,
+  que se puedan modificar las fechas, que deje claro cómo aumentamos en gastos, entradas, egresos y ganancia neta
+  del mes, que se pueda personalizar bastante y sea grande."
+
+Proveedor de cada compra:
+- Campo "Proveedor (opcional)" al registrar y al corregir una compra de una orden (con búsqueda). La lista de
+  compras muestra "Proveedor: X" y el historial de correcciones lo nombra. Migración `20261202120000` (columna
+  `supplier_id` opcional) y seeder `20261202120100`.
+- El Gestor y el Especialista eligen de una lista propia de la orden (`GET /purchase-order/item/:itemId/supplier-
+  options`, como los almacenes) sin ver el módulo Proveedores; el "+" para crear uno sigue siendo de los
+  administradores. Proveedor de otra empresa o deshabilitado: rechazado.
+- La factura nueva registrada con la compra y el ingreso al almacén quedan con ese proveedor. Excel de órdenes con
+  columna "Proveedores".
+- El selector de proveedor (con "+") se extrajo a `SupplierPicker` y lo usan las facturas, los códigos de
+  producto y las compras.
+
+Gráfica de crecimiento (Estadísticas, debajo de los indicadores):
+- `GET /statistics/growth` (seeder `20261202130100`): por mes, entradas, egresos (y su desglose en compras y gastos
+  de cotizaciones / gastos generales), resultado, IGV a pagar, ganancia neta y ventas ganadas, con los mismos
+  números del resumen del mes de Caja.
+- "Mes a mes": rango a elegir (6, 12 o 24 meses, este año, año pasado o fechas propias de hasta 4 años), las
+  métricas que se quieran, el mismo mes del año anterior punteado, y un resumen del último mes con "Subió 12 %
+  (S/ X) vs. mes anterior" y vs. el mismo mes del año anterior. "Comparar años": una métrica, hasta 5 años de enero a
+  diciembre, con el total de cada año a la fecha contra el año anterior en los mismos meses. Gráfica grande
+  (460 px), con tabla.
+- Paleta: 6 colores nuevos (`--viz-series-3..8`) validados para daltonismo en modo claro y oscuro.
+
+Validación:
+- jest nuevos: `purchase-supplier` 4/4 y `statistics-growth` 3/3; `statistics`, `finance-summary`,
+  `cash-closing-reporting`, `purchase-expense-correction`, `excel-export` y `money-correction-rbac` en verde.
+- E2E nuevos `proveedor-compra` y `crecimiento` (con capturas); E2E completo 69/69 con el proveedor.
+
 - Motivos por caso (confirmar con el contador): la precarga usa 01 desde una cotización y 04 desde
   una transferencia; el resto se elige a mano (02, 07, 17...).
 - Quién hace qué: operar guías (armar, registrar, PDF, descartar) = quien ve cotizaciones, Gestor

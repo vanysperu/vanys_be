@@ -61,6 +61,11 @@ export interface TrendPoint {
   // Pagos de clientes + otros ingresos de caja.
   income: number;
   expenses: number;
+  // Desglose de expenses (02-dic, gráfica de crecimiento): compras y gastos de
+  // cotizaciones pagados por la empresa, y el resto (reposiciones a
+  // trabajadores, egresos manuales y valores de meses cerrados).
+  quotation_expenses: number;
+  other_expenses: number;
   // Ajustes de meses cerrados registrados en el tramo (efecto en el saldo).
   adjustments: number;
 }

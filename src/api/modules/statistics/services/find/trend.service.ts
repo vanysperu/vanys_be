@@ -111,22 +111,28 @@ export async function getTrendService(scope: StatisticsScope, period: Statistics
   const legMap = byBucket(legs);
   const loanInterestMap = byBucket(loanInterest);
 
-  return buildBuckets(period).map((bucket) => ({
-    bucket,
-    quoted: toMoney(quotationMap.get(bucket)?.quoted),
-    won: toMoney(quotationMap.get(bucket)?.won),
-    income: toMoney(
-      toMoney(paymentMap.get(bucket)?.amount) +
-        toMoney(manualMap.get(bucket)?.income) +
-        toMoney(legMap.get(bucket)?.income) +
-        toMoney(loanInterestMap.get(bucket)?.amount)
-    ),
-    expenses: toMoney(
-      toMoney(expenseMap.get(bucket)?.amount) +
-        toMoney(reimbursementMap.get(bucket)?.amount) +
+  return buildBuckets(period).map((bucket) => {
+    // Desglose de los egresos (02-dic, gráfica de crecimiento).
+    const quotationExpenses = toMoney(expenseMap.get(bucket)?.amount);
+    const otherExpenses = toMoney(
+      toMoney(reimbursementMap.get(bucket)?.amount) +
         toMoney(manualMap.get(bucket)?.expense) +
         toMoney(legMap.get(bucket)?.expense)
-    ),
-    adjustments: toMoney(legMap.get(bucket)?.adjustments),
-  }));
+    );
+    return {
+      bucket,
+      quoted: toMoney(quotationMap.get(bucket)?.quoted),
+      won: toMoney(quotationMap.get(bucket)?.won),
+      income: toMoney(
+        toMoney(paymentMap.get(bucket)?.amount) +
+          toMoney(manualMap.get(bucket)?.income) +
+          toMoney(legMap.get(bucket)?.income) +
+          toMoney(loanInterestMap.get(bucket)?.amount)
+      ),
+      expenses: toMoney(quotationExpenses + otherExpenses),
+      quotation_expenses: quotationExpenses,
+      other_expenses: otherExpenses,
+      adjustments: toMoney(legMap.get(bucket)?.adjustments),
+    };
+  });
 }

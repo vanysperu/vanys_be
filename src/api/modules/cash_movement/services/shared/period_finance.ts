@@ -17,6 +17,11 @@ export interface PeriodFinance {
   // ingresos, egresos y ajustes de meses cerrados, por fecha del movimiento.
   income: number;
   expenses: number;
+  // Desglose de expenses y ventas ganadas del mes por fecha de emisión (02-dic,
+  // gráfica de crecimiento de Estadísticas).
+  quotation_expenses: number;
+  other_expenses: number;
+  won: number;
   adjustments: number;
   // income − expenses + adjustments = lo que cambió la caja en el mes.
   result: number;
@@ -197,6 +202,9 @@ export async function getPeriodFinances(scope: StatisticsScope, periods: string[
           period,
           income,
           expenses,
+          quotation_expenses: point?.quotation_expenses ?? 0,
+          other_expenses: point?.other_expenses ?? 0,
+          won: point?.won ?? 0,
           adjustments,
           result,
           igv_sales: sales,
