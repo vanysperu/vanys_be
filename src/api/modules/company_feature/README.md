@@ -22,12 +22,17 @@ Administrador, con `requireSystemRole`). Seeder:
 |--------|----------|
 | `supplier_stock` | Stock de proveedores (ítem 6) |
 | `four_decimals` | Montos con 4 decimales (02-dic): todo el dinero de la empresa con 4 decimales en vez de 2. Ver `core/money/company_money_scale.ts` |
+| `two_decimal_amounts` | Montos a 2 decimales (precios a 4) (02-dic): junto con `four_decimals`, solo los precios por unidad llevan 4 decimales; todo lo demás (subtotales, IGV, total, pagos, Caja...) queda en 2. Sola no hace nada |
 
 Cada ítem nuevo que necesite una agrega su código en
 `types/company_feature.types.ts` y en `services/shared/feature_catalog.ts`.
 
-## Montos con 4 decimales (`four_decimals`, 02-dic)
-- La consultan todos los services de dinero con `getCompanyMoneyScale(companyId)`
+## Montos con 4 decimales (`four_decimals`) y a 2 decimales con precios a 4 (`two_decimal_amounts`), 02-dic
+- Dos escalas por empresa (`getCompanyMoneyScales`): PRECIO (precio por unidad:
+  catálogo, precio de cada producto en la cotización, precio final con
+  descuento) y MONTO (todo lo demás). Solo `four_decimals`: 4 y 4. Las dos: precio
+  4 y monto 2. Ninguna: 2 y 2.
+- La consultan todos los services de dinero con `getCompanyMoneyScale(companyId)` (monto) o `getCompanyPriceScale(companyId)` (precio)
   (`src/core/money/company_money_scale.ts`, caché de 30 s que `set_features`
   limpia al instante).
 - No bloquea ninguna pantalla ni endpoint: cambia cuántos decimales se escriben,

@@ -842,7 +842,31 @@ Validación:
   recorrido completo de siempre 64/64 (empresas de 2 decimales sin cambios).
 - `tsc` y oxlint de los dos repos sin errores nuevos.
 
-## Para revisar con el usuario
+## Montos a 2 decimales con precios a 4 — 02-dic (rama `feature/montos-2-decimales`, sale de `main` 1.12.0)
+
+Pedido del usuario (con captura de una cotización que salía en S/ 180.0019): "trabajamos con precios de 4
+decimales pero las cotizaciones nos gustan que salgan a 2 decimales el total, que sea configurable". Alcance elegido
+por el usuario: **todo menos el precio unitario**.
+
+- Funcionalidad nueva **"Montos a 2 decimales (precios a 4)"** (`two_decimal_amounts`) en Empresas → Funcionalidades.
+  Actúa junto con "Montos con 4 decimales": los precios por unidad (catálogo, precio de cada producto en la cotización,
+  precio libre y precio final con descuento) van con 4; el subtotal de cada producto, el IGV, el total, los pagos,
+  gastos, compras, Caja, préstamos y deudas, con 2. Sola no hace nada.
+- Backend: `getCompanyMoneyScales` devuelve {monto, precio}; precios del catálogo, precio del ítem, descuento y
+  borrador de pedidos web con la de precio; el resto (subtotal, IGV, totales, pagos...) con la de monto. Validadores
+  `priceDecimalsValidator` / `moneyPriceRule` para precios. El PDF muestra los precios con la de precio y los
+  importes con la de monto. Sin migración.
+- Frontend: `lib/money` guarda las dos precisiones de la sesión (`toPriceFixed`, `getPriceScale`,
+  `moneyPriceSchema` con decimales de precio); `useCompanyMoneyScales` para el Super Administrador.
+- Una cotización ya creada con montos de 4 decimales se pasa a 2 editándola y guardando (se recalcula).
+
+Validación:
+- jest `money-four-decimals` 8/8 (2 nuevas: 333 × S/ 0.5817 = S/ 193.71; total S/ 238.49 cobrado exacto; pagos y Caja
+  con 4 decimales rechazados; Excel a 2). Suite completa: 84 suites, 752 pruebas en verde (1 omitida por diseño), con
+  un administrador desechable en vez de admin.qa.
+- E2E completo 68/68: el recorrido de siempre (2 decimales), `cuatro-decimales` con su bloque nuevo "Precios a 4 y
+  montos a 2 decimales" (vista previa "S/ 0.5817 c/u" y subtotal "S/ 193.71", catálogo a 4 y Caja a 2).
+- `tsc` y oxlint de los dos repos sin errores nuevos.
 
 - Motivos por caso (confirmar con el contador): la precarga usa 01 desde una cotización y 04 desde
   una transferencia; el resto se elige a mano (02, 07, 17...).

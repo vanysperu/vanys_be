@@ -215,4 +215,92 @@ describe("Montos con 4 decimales por empresa", () => {
     expect(movement.status).toBe(400);
     expect(JSON.stringify(movement.body)).toContain("2 decimales");
   });
+
+  /**
+   * "Montos a 2 decimales (precios a 4)" (pedido del usuario, 02-dic: "trabajamos
+   * con precios de 4 decimales pero las cotizaciones nos gustan que salgan a 2
+   * decimales el total"; alcance elegido: todo menos el precio unitario).
+   */
+  describe("precios a 4 y montos a 2", () => {
+    let mixed: CashClosingTestCompany;
+    let mixedQuotationId: number;
+
+    beforeAll(async () => {
+      mixed = await createCashClosingTestCompany(superToken);
+      const enabled = await authedRequest(superToken).put(`/company-feature/${mixed.companyId}`, {
+        features: { four_decimals: true, two_decimal_amounts: true },
+      });
+      expect(enabled.status).toBe(200);
+    }, 120_000);
+
+    it("el precio por unidad lleva 4 decimales; el subtotal, el IGV y el total, 2", async () => {
+      const { client, product, technique } = await catalogOf(mixed, { product: 0.4583, technique: 0.1234 });
+      expect(Number(product.body.data.price_unit)).toBe(0.4583);
+
+      const api = authedRequest(mixed.admin.token);
+      const tooPrecisePrice = await api.post("/product/create", {
+        company_id: mixed.companyId,
+        name: `ProductoFino${wordStamp()}`,
+        price_unit: 0.12345,
+        requires_customization: false,
+      });
+      expect(tooPrecisePrice.status).toBe(400);
+      expect(JSON.stringify(tooPrecisePrice.body)).toContain("4 decimales");
+
+      const created = await api.post("/quotation/create", {
+        company_id: mixed.companyId,
+        client_id: client.body.data.id,
+        includes_igv: true,
+        items: [
+          { product_id: product.body.data.id, technique_id: technique.body.data.id, quantity: 333, pricing_mode: "unit" },
+          {
+            product_id: product.body.data.id,
+            technique_id: technique.body.data.id,
+            quantity: 7,
+            pricing_mode: "custom",
+            custom_price: 1.2345,
+            custom_technique_price: 0.0005,
+            discount_type: "final_price",
+            discount_value: 1.2001,
+          },
+        ],
+      });
+      expect([200, 201]).toContain(created.status);
+      mixedQuotationId = created.body.data.id;
+
+      const detail = (await api.get(`/quotation/find/${mixedQuotationId}`)).body.data;
+      const [first, second] = detail.items as { unit_price: string; subtotal: string; list_unit_price: string | null }[];
+      expect(Number(first?.unit_price)).toBe(0.5817);
+      expect(Number(first?.subtotal)).toBe(193.71);
+      expect(Number(second?.list_unit_price)).toBe(1.235);
+      expect(Number(second?.unit_price)).toBe(1.2001);
+      expect(Number(second?.subtotal)).toBe(8.4);
+      expect(Number(detail.subtotal)).toBe(202.11);
+      expect(Number(detail.total)).toBe(238.49);
+    });
+
+    it("los pagos y Caja van con 2 decimales y el Excel también", async () => {
+      const api = authedRequest(mixed.admin.token);
+      expect((await api.put(`/quotation/status/${mixedQuotationId}`, { status: "accepted" })).status).toBe(200);
+
+      const fourDecimals = await api.post(`/quotation/${mixedQuotationId}/payments`, { amount: 100.1234, method: "cash", paid_at: today });
+      expect(fourDecimals.status).toBe(400);
+      expect(JSON.stringify(fourDecimals.body)).toContain("2 decimales");
+      // El total exacto (2 decimales) se cobra completo, sin fracciones de céntimo.
+      const fullPayment = await api.post(`/quotation/${mixedQuotationId}/payments`, { amount: 238.49, method: "cash", paid_at: today });
+      expect(fullPayment.status).toBe(201);
+      expect(Number((await api.get(`/quotation/find/${mixedQuotationId}`)).body.data.total_paid)).toBe(238.49);
+
+      const movement = await api.post("/cash-movement/create", {
+        direction: "expense",
+        category: "otro_egreso",
+        amount: 10.1234,
+        occurred_at: today,
+      });
+      expect(movement.status).toBe(400);
+      expect(JSON.stringify(movement.body)).toContain("2 decimales");
+
+      expect(await moneyFormatOf(mixed.admin.token, "/quotation/export", "Total")).toBe("#,##0.00");
+    });
+  });
 });

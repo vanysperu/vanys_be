@@ -25,6 +25,15 @@ export const FEATURE_CATALOG: readonly FeatureDefinition[] = [
     description:
       "Precios, cotizaciones, IGV, pagos, gastos, compras, Caja, préstamos y deudas con 4 decimales en vez de 2. Apagarlo no redondea lo ya registrado.",
   },
+  {
+    // Pedido del usuario (02-dic): "trabajamos con precios de 4 decimales pero
+    // las cotizaciones nos gustan que salgan a 2 decimales el total". Alcance
+    // elegido: todo menos el precio unitario. Solo actúa junto con four_decimals.
+    code: "two_decimal_amounts",
+    label: "Montos a 2 decimales (precios a 4)",
+    description:
+      "Junto con \"Montos con 4 decimales\": solo los precios por unidad (catálogo y cotización) llevan 4 decimales; el subtotal de cada producto, el IGV, el total, los pagos, gastos, compras y Caja quedan en 2. Sin \"Montos con 4 decimales\" no cambia nada.",
+  },
 ];
 
 export const isFeatureCode = (value: string): value is FeatureCode =>

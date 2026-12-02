@@ -3,7 +3,7 @@ import { body, CustomValidator, Meta, ValidationChain } from "express-validator"
 import { IToken } from "../../api/interfaces/IToken.interface";
 import { todayInBusinessTz } from "../../utils/dateUtils";
 import { MAX_MONEY_SCALE, MoneyScale, hasAtMostDecimals } from "../../utils/numbers";
-import { getCompanyMoneyScale } from "../money/company_money_scale";
+import { getCompanyMoneyScale, getCompanyPriceScale } from "../money/company_money_scale";
 
 // Reglas compartidas por todo lo que mueve dinero (pagos, gastos, compras,
 // movimientos de caja y reposiciones a trabajadores), para que ninguna
@@ -39,17 +39,31 @@ export const actorMoneyScale = async (req: Request): Promise<MoneyScale> => {
   return getCompanyMoneyScale(user.companyId);
 };
 
-// Revisión de decimales reutilizable para cualquier campo de dinero (precios,
-// totales de factura, saldos iniciales...). `label`: "El monto", "El precio".
-// Los vacíos pasan: si el campo es obligatorio, eso lo dice otra regla.
-export const moneyDecimalsValidator =
-  (label = "El monto"): CustomValidator =>
+// Lo mismo para los PRECIOS POR UNIDAD (catálogo, precio libre y precio final
+// de la cotización): con "Montos a 2 decimales (precios a 4)" los precios
+// siguen con 4 aunque los montos vayan con 2.
+export const actorPriceScale = async (req: Request): Promise<MoneyScale> => {
+  const user = req.user as IToken | undefined;
+  if (!user || user.isSystem || !user.companyId) return MAX_MONEY_SCALE;
+  return getCompanyPriceScale(user.companyId);
+};
+
+const decimalsValidator =
+  (label: string, scaleOf: (req: Request) => Promise<MoneyScale>): CustomValidator =>
   async (value: unknown, { req }: Meta) => {
     if (value === null || value === undefined || value === "") return true;
-    const scale = await actorMoneyScale(req as Request);
+    const scale = await scaleOf(req as Request);
     if (!hasAtMostDecimals(value, scale)) throw new Error(`${label} admite como máximo ${scale} decimales`);
     return true;
   };
+
+// Revisión de decimales reutilizable para cualquier MONTO (pagos, totales de
+// factura, saldos iniciales...). `label`: "El monto", "El total".
+// Los vacíos pasan: si el campo es obligatorio, eso lo dice otra regla.
+export const moneyDecimalsValidator = (label = "El monto"): CustomValidator => decimalsValidator(label, actorMoneyScale);
+
+// Y para cualquier PRECIO POR UNIDAD.
+export const priceDecimalsValidator = (label = "El precio"): CustomValidator => decimalsValidator(label, actorPriceScale);
 
 // onlyIf: para campos de un objeto opcional (ej. el adelanto al aceptar): la
 // regla solo corre si la condición se cumple.
@@ -71,16 +85,16 @@ export const moneyAmountRule = (
     .bail()
     .custom(moneyDecimalsValidator("El monto"));
 
-// Precio o monto que puede ser 0 (precios del catálogo, precio libre de un
-// producto, total de una factura...): número de 0 al tope de la columna, con los
-// decimales de la empresa de quien escribe (02-dic).
+// Precio por unidad que puede ser 0 (precios del catálogo): número de 0 al tope
+// de la columna, con los decimales de PRECIO de la empresa de quien escribe
+// (02-dic: 4 con "Montos con 4 decimales", aunque los montos vayan con 2).
 export const moneyPriceRule = (field: string, invalidMessage: string, label = "El precio"): ValidationChain =>
   body(field)
     .optional({ values: "null" })
     .isFloat({ min: 0, max: MAX_MONEY_AMOUNT })
     .withMessage(invalidMessage)
     .bail()
-    .custom(moneyDecimalsValidator(label));
+    .custom(priceDecimalsValidator(label));
 
 // Fecha de un movimiento de dinero: día calendario de Lima (YYYY-MM-DD),
 // nunca futura — el dinero todavía no se movió — y nunca absurda. Se

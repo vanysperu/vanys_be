@@ -3,7 +3,7 @@ import { DataBase } from "../../../../../database";
 import { AppError } from "../../../../../core/errors/AppError";
 import { nowUtc } from "../../../../../utils/dateUtils";
 import { MoneyScale, roundOptionalMoney } from "../../../../../utils/numbers";
-import { getCompanyMoneyScale } from "../../../../../core/money/company_money_scale";
+import { getCompanyPriceScale } from "../../../../../core/money/company_money_scale";
 import { purgeUnusedCompanyAssets } from "../../../uploads/services/delete/company_asset.service";
 import { ProductModel } from "../../model/product.model";
 import { resolveProductCategories } from "./catalog";
@@ -49,7 +49,7 @@ const noPriceError = () =>
     "PRICE_REQUIRED"
   );
 
-// Redondeado a los decimales de la empresa (02-dic, "Montos con 4 decimales"):
+// Redondeado a los decimales de PRECIO de la empresa (02-dic, "Montos con 4 decimales"):
 // antes lo hacía MySQL al guardar en DECIMAL(10, 2).
 const toNullablePrice = (value: number | null | undefined, scale: MoneyScale) => roundOptionalMoney(value, scale) ?? null;
 
@@ -122,7 +122,7 @@ export async function createProductRecord({
   // El SKU no puede ser el código de proveedor de otro producto.
   await assertSkuNotUsedAsCode({ companyId, productId: null, sku: input.sku, transaction });
 
-  const scale = await getCompanyMoneyScale(companyId, transaction);
+  const scale = await getCompanyPriceScale(companyId, transaction);
   const now = nowUtc();
   // Lista blanca explícita — nunca `...input`: el body podía traer `id`,
   // `is_deleted` o columnas de auditoría.
@@ -183,7 +183,7 @@ export async function updateProductRecord({
   transaction: Transaction;
 }): Promise<void> {
   const companyId = Number(product.company_id);
-  const scale = await getCompanyMoneyScale(companyId, transaction);
+  const scale = await getCompanyPriceScale(companyId, transaction);
   const nextPrices = Object.fromEntries(
     PRICE_FIELDS.map((field) => [field, input[field] !== undefined ? input[field] : product[field]])
   ) as Record<(typeof PRICE_FIELDS)[number], number | null>;

@@ -1,7 +1,7 @@
 import { DataBase } from "../../../../database";
 import { nowUtc } from "../../../../utils/dateUtils";
 import { roundMoney } from "../../../../utils/numbers";
-import { getCompanyMoneyScale } from "../../../../core/money/company_money_scale";
+import { getCompanyMoneyScales } from "../../../../core/money/company_money_scale";
 import { ApiKeyContext } from "../../api_key/types/api_key.types";
 import { computeQuotationTotal } from "../../quotation/model/quotation.model";
 import { getOrderedProductionStages } from "../../quotation/services/shared/production_stages";
@@ -36,8 +36,12 @@ export async function createWebQuoteRequestService(
     const catalog = await loadWebCatalog(input.items, companyId, transaction);
     const { resolved, missingItems, variantIssues } = resolveWebItems(input.items, catalog);
     // Decimales de la empresa dueña de la API key (02-dic, "Montos con 4 decimales").
-    const scale = await getCompanyMoneyScale(companyId, transaction);
-    const found = resolved.map((item) => ({ item, product: item.product, pricing: suggestDraftPricing(item.product, item.quantity, scale) }));
+    const { amount: scale, price: priceScale } = await getCompanyMoneyScales(companyId, transaction);
+    const found = resolved.map((item) => ({
+      item,
+      product: item.product,
+      pricing: suggestDraftPricing(item.product, item.quantity, scale, priceScale),
+    }));
 
     // IGV activo por defecto (pedido explícito del usuario): el equipo puede
     // quitarlo al completarla.

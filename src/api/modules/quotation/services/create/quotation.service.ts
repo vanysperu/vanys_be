@@ -12,7 +12,7 @@ import { CustomizationTechniqueModel } from "../../../customization_technique/mo
 import { getIgvRate } from "../shared/tax_config";
 import { getQuotationValidityDays } from "../shared/quotation_validity";
 import { MoneyScale, roundMoney } from "../../../../../utils/numbers";
-import { assertMoneyScale, getCompanyMoneyScale } from "../../../../../core/money/company_money_scale";
+import { assertMoneyScale, getCompanyMoneyScales } from "../../../../../core/money/company_money_scale";
 
 // Un admin de empresa no debe poder armar una cotización que referencie el
 // cliente/producto/técnica de OTRA empresa, aunque conozca sus ids (CLAUDE.md
@@ -261,11 +261,13 @@ const priceQuotationItems = async ({
   companyId: number;
   transaction: Transaction;
 }): Promise<{ items: PricedQuotationItem[]; subtotal: number; scale: MoneyScale }> => {
-  // Decimales de la empresa (02-dic): 2, o 4 con "Montos con 4 decimales". Los
-  // precios escritos a mano no pueden tener más; los calculados se redondean así.
-  const scale = await getCompanyMoneyScale(companyId, transaction);
+  // Decimales de la empresa (02-dic): el precio por unidad con los de PRECIO (4
+  // con "Montos con 4 decimales") y el subtotal y los totales con los de MONTO
+  // (2 si además tiene "Montos a 2 decimales (precios a 4)"). Los precios
+  // escritos a mano no pueden tener más; los calculados se redondean así.
+  const { amount: scale, price: priceScale } = await getCompanyMoneyScales(companyId, transaction);
   assertMoneyScale(
-    scale,
+    priceScale,
     items.flatMap((item) => [
       { value: item.custom_price, label: "El precio personalizado" },
       { value: item.custom_technique_price, label: "El precio personalizado de la técnica" },
@@ -302,9 +304,9 @@ const priceQuotationItems = async ({
     // que ve el cliente en el PDF — si se redondeara solo al final, un
     // precio con técnica porcentual (ej. 12.345) mostraría 12.35 pero
     // multiplicaría por 12.345 y el total no cerraría a mano.
-    const listUnitPrice = roundMoney(resolveUnitPrice(basePrice, technique, item.pricing_mode, item.custom_technique_price), scale);
+    const listUnitPrice = roundMoney(resolveUnitPrice(basePrice, technique, item.pricing_mode, item.custom_technique_price), priceScale);
     // Descuento opcional (21-nov) sobre el precio unitario ya redondeado.
-    const discounted = applyItemDiscount(listUnitPrice, item, product.name, scale);
+    const discounted = applyItemDiscount(listUnitPrice, item, product.name, priceScale);
     const unitPrice = discounted.unit_price;
     const subtotal = roundMoney(computeItemSubtotal(unitPrice, quantity), scale);
 

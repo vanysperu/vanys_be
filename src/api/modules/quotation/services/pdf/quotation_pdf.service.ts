@@ -15,7 +15,7 @@ import { loadQuotationBranding, parseTermsLines } from "../shared/quotation_bran
 import { CompanyAttributes } from "../../../company/model/company.model";
 import { VariableGeneralAttributes } from "../../../variable_general/models/variable_general.model";
 import { MoneyScale } from "../../../../../utils/numbers";
-import { getCompanyMoneyScale } from "../../../../../core/money/company_money_scale";
+import { getCompanyMoneyScales } from "../../../../../core/money/company_money_scale";
 
 // Shape ya "aplanado" (toJSON()) de la cotización + sus asociaciones que
 // realmente usa el generador de PDF — evita tipar todo `data` como `any`
@@ -54,11 +54,20 @@ const totalDiscount = (items: QuotationPdfItem[]): number =>
     0
   );
 
+// Decimales de los montos y de los precios por unidad de la empresa (02-dic).
+const pdfScalesOf = async (companyId: number): Promise<{ money_scale: MoneyScale; price_scale: MoneyScale }> => {
+  const scales = await getCompanyMoneyScales(companyId);
+  return { money_scale: scales.amount, price_scale: scales.price };
+};
+
 interface QuotationPdfData {
   id: number;
   company_id: number;
   // Decimales de la empresa (02-dic, "Montos con 4 decimales").
   money_scale: MoneyScale;
+  // Decimales de los precios por unidad (4 aunque los montos vayan con 2, con
+  // "Montos a 2 decimales (precios a 4)").
+  price_scale: MoneyScale;
   status: string;
   includes_delivery: boolean;
   includes_design: boolean;
@@ -185,6 +194,7 @@ const isWalletAccount = (account: QuotationPdfData["paymentAccounts"][number]) =
 const QuotationDocument = (props: { data: QuotationPdfData }) => {
   const { data } = props;
   const money = (value: number): string => pdfMoney(value, data.money_scale);
+  const price = (value: number): string => pdfMoney(value, data.price_scale);
   const logoDataUri = data.logoDataUri;
   // Si ningún item lleva técnica (productos sin personalización), la columna
   // "Técnica" se omite entera; si se mezclan, los que no llevan muestran "—".
@@ -349,12 +359,12 @@ const QuotationDocument = (props: { data: QuotationPdfData }) => {
                       createElement(
                         Text,
                         { style: [styles.td, styles.colListPrice], key: "list" },
-                        money(Number(item.list_unit_price ?? item.unit_price))
+                        price(Number(item.list_unit_price ?? item.unit_price))
                       ),
-                      createElement(Text, { style: [styles.td, styles.colDiscount], key: "discount" }, discountLabel(item, data.money_scale)),
+                      createElement(Text, { style: [styles.td, styles.colDiscount], key: "discount" }, discountLabel(item, data.price_scale)),
                     ]
                   : []),
-                createElement(Text, { style: [styles.td, styles.colPrice] }, money(item.unit_price)),
+                createElement(Text, { style: [styles.td, styles.colPrice] }, price(item.unit_price)),
                 ...(data.includes_igv
                   ? [
                       createElement(Text, { style: [styles.td, styles.colSubtotal], key: "subtotal" }, money(amounts.subtotal)),
@@ -558,7 +568,7 @@ export const generateQuotationPdf = async (quotationId: number): Promise<Buffer>
     paymentAccounts: accountsWithQr,
     logoDataUri,
     brandColor,
-    money_scale: await getCompanyMoneyScale(plain.company_id),
+    ...(await pdfScalesOf(plain.company_id)),
   };
 
   // `QuotationDocument` es una función común (no un componente que React

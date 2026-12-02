@@ -33,11 +33,13 @@ const tierPrice = (product: ProductModel, field: keyof ProductModel): number | n
 // ninguna, la de menor volumen disponible. Sin ningún precio cargado, el
 // item queda en 0 y la cotización no puede pasar a Pendiente hasta
 // completarlo. La técnica no se suma: la web no la elige.
-// `scale`: decimales de la empresa (02-dic, "Montos con 4 decimales").
+// `scale`: decimales de MONTO de la empresa y `priceScale`, de PRECIO (02-dic,
+// "Montos con 4 decimales" / "Montos a 2 decimales (precios a 4)").
 export const suggestDraftPricing = (
   product: ProductModel,
   quantity: number,
-  scale: MoneyScale = DEFAULT_MONEY_SCALE
+  scale: MoneyScale = DEFAULT_MONEY_SCALE,
+  priceScale: MoneyScale = scale
 ): DraftItemPricing => {
   const priced = TIERS.map((tier) => ({ ...tier, price: tierPrice(product, tier.field) })).filter(
     (tier): tier is typeof tier & { price: number } => tier.price !== null
@@ -45,6 +47,6 @@ export const suggestDraftPricing = (
   const chosen = priced.find((tier) => quantity >= tier.minQuantity) ?? priced[priced.length - 1];
   if (!chosen) return { pricing_mode: "unit", unit_price: 0, subtotal: 0 };
 
-  const unitPrice = roundMoney(chosen.price, scale);
+  const unitPrice = roundMoney(chosen.price, priceScale);
   return { pricing_mode: chosen.mode, unit_price: unitPrice, subtotal: roundMoney(unitPrice * quantity, scale) };
 };

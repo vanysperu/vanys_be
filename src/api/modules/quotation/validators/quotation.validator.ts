@@ -1,5 +1,5 @@
 import { body, param, query } from "express-validator";
-import { moneyAmountRule, moneyDateRule, moneyDecimalsValidator } from "../../../../core/validators/money.validator";
+import { moneyAmountRule, moneyDateRule, priceDecimalsValidator } from "../../../../core/validators/money.validator";
 import {
   correctionHistoryValidator,
   correctionIdParamRule,
@@ -46,7 +46,7 @@ const quotationItemsRules = [
     .isFloat({ min: 0, max: 99999999.9999 })
     .withMessage("El precio personalizado debe ser un número positivo")
     .bail()
-    .custom(moneyDecimalsValidator("El precio personalizado")),
+    .custom(priceDecimalsValidator("El precio personalizado")),
   // Extra de la técnica cuando pricing_mode="custom" (pedido explícito del
   // usuario: "cuando se le da personalizado debe darte para colocar el
   // precio del producto y de la técnica") — opcional, si no se manda cae a
@@ -56,7 +56,7 @@ const quotationItemsRules = [
     .isFloat({ min: 0, max: 99999999.9999 })
     .withMessage("El precio personalizado de la técnica debe ser un número positivo")
     .bail()
-    .custom(moneyDecimalsValidator("El precio personalizado de la técnica")),
+    .custom(priceDecimalsValidator("El precio personalizado de la técnica")),
   // Descuento opcional por producto (21-nov): "percent" (0 < % < 100) o
   // "final_price" (precio unitario final). Que el precio final sea menor al
   // de lista lo valida el service (necesita el precio).
@@ -70,7 +70,8 @@ const quotationItemsRules = [
     .isFloat({ min: 0, max: 99999999.9999 })
     .withMessage("El descuento debe ser un número de 0 o más")
     .bail()
-    .custom(moneyDecimalsValidator("El descuento")),
+    // Precio final por unidad (o %): decimales de PRECIO de la empresa (02-dic).
+    .custom(priceDecimalsValidator("El descuento")),
   body("items").custom((items: Array<{ discount_type?: string | null; discount_value?: number | null }>) => {
     const missingValue = items.find((item) => item.discount_type && item.discount_value == null);
     if (missingValue) throw new Error("Indica el valor del descuento");

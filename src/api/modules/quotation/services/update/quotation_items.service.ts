@@ -3,7 +3,7 @@ import { DataBase } from "../../../../../database";
 import { AppError } from "../../../../../core/errors/AppError";
 import { nowUtc } from "../../../../../utils/dateUtils";
 import { MoneyScale, roundMoney, solesText } from "../../../../../utils/numbers";
-import { assertMoneyScale, getCompanyMoneyScale } from "../../../../../core/money/company_money_scale";
+import { assertMoneyScale, getCompanyMoneyScales } from "../../../../../core/money/company_money_scale";
 import { computeQuotationTotal } from "../../model/quotation.model";
 import { QuotationItemDiscountType, QuotationItemModel } from "../../model/quotation_item.model";
 import { applyItemDiscount } from "../shared/item_discount";
@@ -114,10 +114,11 @@ async function priceSavedItems({
   companyId: number;
   transaction: Transaction;
 }): Promise<{ items: SavedItem[]; scale: MoneyScale }> {
-  // Decimales de la empresa (02-dic, "Montos con 4 decimales").
-  const scale = await getCompanyMoneyScale(companyId, transaction);
+  // Decimales de la empresa (02-dic): precio por unidad con los de PRECIO;
+  // subtotal y totales con los de MONTO ("Montos a 2 decimales (precios a 4)").
+  const { amount: scale, price: priceScale } = await getCompanyMoneyScales(companyId, transaction);
   assertMoneyScale(
-    scale,
+    priceScale,
     items.map((item) => ({
       value: item.discount_type === "final_price" ? item.discount_value : null,
       label: "El precio final con descuento",
@@ -169,7 +170,7 @@ async function priceSavedItems({
       agreedListPrice(kept),
       item,
       productNames.get(Number(kept.product_id)) ?? "el producto",
-      scale
+      priceScale
     );
     const unitPrice = discounted.unit_price;
     const quantity = Number(item.quantity);

@@ -1,7 +1,7 @@
 import { DataBase } from "../../../../../database";
 import { nowUtc } from "../../../../../utils/dateUtils";
 import { roundOptionalMoney } from "../../../../../utils/numbers";
-import { getCompanyMoneyScale } from "../../../../../core/money/company_money_scale";
+import { getCompanyPriceScale } from "../../../../../core/money/company_money_scale";
 import { CustomizationTechniqueAttributes } from "../../model/customization_technique.model";
 
 export type CreateTechniqueDto = Pick<
@@ -16,8 +16,8 @@ const createTechnique = async ({
   technique: CreateTechniqueDto;
   createdBy?: number;
 }) => {
-  // Precios con los decimales de la empresa (02-dic, "Montos con 4 decimales").
-  const scale = await getCompanyMoneyScale(technique.company_id);
+  // Precios con los decimales de PRECIO de la empresa (02-dic, "Montos con 4 decimales").
+  const scale = await getCompanyPriceScale(technique.company_id);
   // Lista blanca explícita: antes se hacía `{ id: 0, ...body }`, así que el
   // body podía forzar el `id` del registro (o cualquier otra columna).
   return DataBase.instance.customization_technique.create({

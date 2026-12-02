@@ -2,7 +2,7 @@ import { DataBase } from "../../../../../database";
 import { AppError } from "../../../../../core/errors/AppError";
 import { nowUtc } from "../../../../../utils/dateUtils";
 import { roundOptionalMoney } from "../../../../../utils/numbers";
-import { getCompanyMoneyScale } from "../../../../../core/money/company_money_scale";
+import { getCompanyPriceScale } from "../../../../../core/money/company_money_scale";
 import { CustomizationTechniquePartialAttributes } from "../../model/customization_technique.model";
 
 const PRICE_FIELDS = ["price_unit", "price_hundred", "price_half_thousand", "price_thousand"] as const;
@@ -36,8 +36,8 @@ const updateTechniqueById = async ({
   // Whitelist explícita — nunca `{...technique}` directo: mismo hueco que
   // client/product/business_unit, evita mover la técnica a otra empresa
   // mandando `company_id` en el body de `PUT /customization-technique/update/:id`.
-  // Precios con los decimales de la empresa (02-dic, "Montos con 4 decimales").
-  const scale = await getCompanyMoneyScale(current.company_id);
+  // Precios con los decimales de PRECIO de la empresa (02-dic, "Montos con 4 decimales").
+  const scale = await getCompanyPriceScale(current.company_id);
   const safePayload = {
     name: technique.name,
     description: technique.description,
