@@ -3,6 +3,7 @@ import { DataBase } from "../../../../../database";
 import { buildPaginationMeta, PaginatedResult } from "../../../../../core/utils/paginate";
 import { EmployeeDebtOrigin, EmployeeDebtStatus } from "../../model/employee_debt.model";
 import { correctionsCountSql } from "../../../money_correction/services/shared/corrections_count";
+import { MAX_MONEY_SCALE, roundMoney } from "../../../../../utils/numbers";
 
 // Cada deuda de un trabajador, una por fila: de qué es (compra de una orden o
 // gasto manual), cuánto, cuánto se le repuso y cuánto falta.
@@ -114,7 +115,7 @@ const getEmployeeDebtDetail = async (
       incurred_at: row.incurred_at,
       amount,
       paid_amount: paidAmount,
-      pending_amount: row.status === "pending" ? Math.round((amount - paidAmount) * 100) / 100 : 0,
+      pending_amount: row.status === "pending" ? roundMoney(amount - paidAmount, MAX_MONEY_SCALE) : 0,
       status: row.status,
       paid_at: row.paid_at,
       quotation_id: row.quotation_id,

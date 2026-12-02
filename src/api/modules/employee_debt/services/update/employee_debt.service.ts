@@ -1,9 +1,10 @@
 import { DataBase } from "../../../../../database";
 import { nowUtc, todayInBusinessTz } from "../../../../../utils/dateUtils";
-import { formatSoles, fromCents, toCents } from "../../../../../core/utils/money";
+import { formatSoles, fromMoneyUnits, toMoneyUnits } from "../../../../../core/utils/money";
 import { WriteScope } from "../../../../../core/rbac/writeScope";
 import { assertCashPeriodOpen } from "../../../../../core/money/cashPeriod";
 import { filterDebtsInWriteScope } from "../shared/debt_scope.service";
+import { assertMoneyScale, getCompanyMoneyScale } from "../../../../../core/money/company_money_scale";
 
 export class InvalidPaymentAmountError extends Error {}
 
@@ -57,13 +58,15 @@ const registerEmployeeDebtPayment = async ({
     const pendingDebts = await filterDebtsInWriteScope(lockedDebts, scope, transaction);
     const scopeNote = scope.businessUnitId === undefined ? "" : " en tu tienda";
 
-    // Céntimos enteros: sin errores de redondeo al comparar ni al repartir.
-    const amountCents = toCents(amount);
-    const totalPendingCents = pendingDebts.reduce((sum, debt) => sum + toCents(debt.amount) - toCents(debt.paid_amount), 0);
+    // Decimales de la empresa (02-dic, "Montos con 4 decimales").
+    assertMoneyScale(await getCompanyMoneyScale(companyId, transaction), [{ value: amount, label: "El monto a reponer" }]);
+    // Unidades enteras: sin errores de redondeo al comparar ni al repartir.
+    const amountCents = toMoneyUnits(amount);
+    const totalPendingCents = pendingDebts.reduce((sum, debt) => sum + toMoneyUnits(debt.amount) - toMoneyUnits(debt.paid_amount), 0);
     if (totalPendingCents <= 0) throw new InvalidPaymentAmountError(`Este trabajador no tiene deudas pendientes${scopeNote}`);
     if (amountCents <= 0 || amountCents > totalPendingCents) {
       throw new InvalidPaymentAmountError(
-        `El monto a reponer no puede ser mayor al total pendiente${scopeNote} (${formatSoles(fromCents(totalPendingCents))})`
+        `El monto a reponer no puede ser mayor al total pendiente${scopeNote} (${formatSoles(fromMoneyUnits(totalPendingCents))})`
       );
     }
 
@@ -76,7 +79,7 @@ const registerEmployeeDebtPayment = async ({
         id: 0,
         company_id: companyId,
         user_id: userId,
-        amount: fromCents(amountCents),
+        amount: fromMoneyUnits(amountCents),
         payment_account_id: paymentAccountId,
         operation_number: operationNumber,
         paid_at: paidAt,
@@ -93,15 +96,15 @@ const registerEmployeeDebtPayment = async ({
     for (const debt of pendingDebts) {
       if (remainingCents === 0) break;
 
-      const debtAmountCents = toCents(debt.amount);
-      const debtPaidCents = toCents(debt.paid_amount);
+      const debtAmountCents = toMoneyUnits(debt.amount);
+      const debtPaidCents = toMoneyUnits(debt.paid_amount);
       const appliedCents = Math.min(debtAmountCents - debtPaidCents, remainingCents);
       if (appliedCents <= 0) continue;
 
       const newPaidCents = debtPaidCents + appliedCents;
       await debt.update(
         {
-          paid_amount: fromCents(newPaidCents),
+          paid_amount: fromMoneyUnits(newPaidCents),
           status: newPaidCents === debtAmountCents ? "paid" : "pending",
           paid_at: paidAt,
           updated_by: createdBy,
@@ -116,7 +119,7 @@ const registerEmployeeDebtPayment = async ({
           company_id: companyId,
           employee_debt_payment_id: payment.id,
           employee_debt_id: debt.id,
-          amount: fromCents(appliedCents),
+          amount: fromMoneyUnits(appliedCents),
           created_by: createdBy,
           created_at: now,
           updated_by: createdBy,
@@ -130,7 +133,7 @@ const registerEmployeeDebtPayment = async ({
 
     return {
       id: payment.id,
-      amount: fromCents(amountCents),
+      amount: fromMoneyUnits(amountCents),
       paid_at: paidAt,
       fully_paid: amountCents === totalPendingCents,
     };

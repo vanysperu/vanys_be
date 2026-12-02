@@ -1,5 +1,7 @@
 import { DataBase } from "../../../../../database";
 import { nowUtc } from "../../../../../utils/dateUtils";
+import { roundOptionalMoney } from "../../../../../utils/numbers";
+import { getCompanyMoneyScale } from "../../../../../core/money/company_money_scale";
 import { CustomizationTechniqueAttributes } from "../../model/customization_technique.model";
 
 export type CreateTechniqueDto = Pick<
@@ -14,6 +16,8 @@ const createTechnique = async ({
   technique: CreateTechniqueDto;
   createdBy?: number;
 }) => {
+  // Precios con los decimales de la empresa (02-dic, "Montos con 4 decimales").
+  const scale = await getCompanyMoneyScale(technique.company_id);
   // Lista blanca explícita: antes se hacía `{ id: 0, ...body }`, así que el
   // body podía forzar el `id` del registro (o cualquier otra columna).
   return DataBase.instance.customization_technique.create({
@@ -21,10 +25,10 @@ const createTechnique = async ({
     company_id: technique.company_id,
     name: technique.name,
     description: technique.description ?? null,
-    price_unit: technique.price_unit ?? null,
-    price_hundred: technique.price_hundred ?? null,
-    price_half_thousand: technique.price_half_thousand ?? null,
-    price_thousand: technique.price_thousand ?? null,
+    price_unit: roundOptionalMoney(technique.price_unit, scale) ?? null,
+    price_hundred: roundOptionalMoney(technique.price_hundred, scale) ?? null,
+    price_half_thousand: roundOptionalMoney(technique.price_half_thousand, scale) ?? null,
+    price_thousand: roundOptionalMoney(technique.price_thousand, scale) ?? null,
     is_deleted: false,
     created_by: createdBy ?? null,
     created_at: nowUtc(),

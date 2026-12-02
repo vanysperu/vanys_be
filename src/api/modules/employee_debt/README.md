@@ -70,7 +70,7 @@ quien lista; acciones → quien repone).
   los pagó de su plata"). Guarda descripción, categoría (catálogo
   `cash_movement_type`, sin las de ingreso), fecha en que se pagó
   (`incurred_at`) y tienda opcional. Validaciones: trabajador ACTIVO de la
-  misma empresa, monto > 0 con 2 decimales, fecha real y no futura,
+  misma empresa, monto > 0 con los decimales de la empresa (2, o 4 con "Montos con 4 decimales"), fecha real y no futura,
   categoría existente y activa. Un envío idéntico (mismo trabajador, monto,
   fecha y descripción) dentro de 2 minutos se rechaza (409
   `DUPLICATE_DEBT`), con el trabajador bloqueado (`FOR UPDATE`) para que dos

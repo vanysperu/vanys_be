@@ -3,8 +3,9 @@ import { DataBase } from "../../../../../database";
 import { AppError } from "../../../../../core/errors/AppError";
 import { assertExportSize, EXPORT_MAX_ROWS } from "../../../../../core/excel/excel_export";
 import { ExcelSheet } from "../../../../../core/excel/excel_export.types";
-import { excelDate, quotationCodeOf } from "../../../../../core/excel/excel_format";
+import { excelDate, quotationCodeOf, excelMoneyDecimalsFor } from "../../../../../core/excel/excel_format";
 import { addDaysToDateOnly } from "../../../../../utils/dateUtils";
+import { fromMoneyUnits, toMoneyUnits } from "../../../../../core/utils/money";
 import { flowNetCents, loadDeclaredOpenings, loadFlowsByAccount } from "../../../cash_closing/services/shared/balances.service";
 import { loadPeriodMap } from "../../../cash_closing/services/shared/period_state.service";
 import { CASH_ACCOUNT_KEY, CASH_ACCOUNT_NAME } from "../../../cash_closing/types/cash_closing.types";
@@ -24,14 +25,11 @@ export interface AccountStatement {
   sheets: ExcelSheet[];
 }
 
-const fromCents = (cents: number): number => Math.round(cents) / 100;
-const toCents = (amount: number): number => Math.round(Number(amount) * 100);
-
 // Efecto de una fila en el saldo de su cuenta: mismo criterio que el resumen de
 // Caja (buildSummary). Una fila pagada por un trabajador no mueve la caja.
 const effectCents = (row: CashMovementListItem): number => {
   if (!row.moves_cash) return 0;
-  const cents = toCents(row.amount);
+  const cents = toMoneyUnits(row.amount);
   return row.direction === "income" ? cents : -cents;
 };
 
@@ -96,6 +94,8 @@ const describe = (row: CashMovementListItem): string => {
  * tienda), con los mismos números que Caja y los cierres.
  */
 export async function exportAccountStatementService(filter: AccountStatementFilter): Promise<AccountStatement> {
+  // Decimales del dinero de la empresa del reporte (02-dic, "Montos con 4 decimales").
+  const moneyDecimals = await excelMoneyDecimalsFor(filter.companyId);
   if (filter.dateFrom > filter.dateTo) throw new AppError(400, "La fecha 'desde' no puede ser después de 'hasta'", undefined, "INVALID_RANGE");
   const accountName = await accountNameOf(filter.companyId, filter.paymentAccountId);
   const accountKey = filter.paymentAccountId === "cash" ? CASH_ACCOUNT_KEY : filter.paymentAccountId;
@@ -129,9 +129,9 @@ export async function exportAccountStatementService(filter: AccountStatementFilt
       SOURCE_LABEL[row.source] ?? row.source,
       row.quotation_id ? quotationCodeOf(row.quotation_id) : "",
       row.operation_number ?? "",
-      effect > 0 ? fromCents(effect) : null,
-      effect < 0 ? fromCents(-effect) : null,
-      fromCents(balanceCents),
+      effect > 0 ? fromMoneyUnits(effect) : null,
+      effect < 0 ? fromMoneyUnits(-effect) : null,
+      fromMoneyUnits(balanceCents),
     ];
   });
 
@@ -141,6 +141,7 @@ export async function exportAccountStatementService(filter: AccountStatementFilt
     sheets: [
       {
         name: "Estado de cuenta",
+        moneyDecimals,
         columns: [
           { header: "Fecha", width: 12 },
           { header: "Descripción", width: 48 },
@@ -151,11 +152,12 @@ export async function exportAccountStatementService(filter: AccountStatementFilt
           { header: "Salida", type: "money" },
           { header: "Saldo", type: "money" },
         ],
-        rows: [[excelDate(filter.dateFrom), "Saldo inicial", "", "", "", null, null, fromCents(opening.cents)], ...movementRows],
-        footer: [["", "Totales del periodo y saldo final", "", "", "", fromCents(inCents), fromCents(outCents), fromCents(balanceCents)]],
+        rows: [[excelDate(filter.dateFrom), "Saldo inicial", "", "", "", null, null, fromMoneyUnits(opening.cents)], ...movementRows],
+        footer: [["", "Totales del periodo y saldo final", "", "", "", fromMoneyUnits(inCents), fromMoneyUnits(outCents), fromMoneyUnits(balanceCents)]],
       },
       {
         name: "Resumen",
+        moneyDecimals,
         columns: [
           { header: "Concepto", width: 44 },
           { header: "Monto", type: "money" },
@@ -163,10 +165,10 @@ export async function exportAccountStatementService(filter: AccountStatementFilt
         rows: [
           [`Cuenta: ${accountName}`, null],
           [`Periodo: ${period}`, null],
-          ["Saldo inicial", fromCents(opening.cents)],
-          ["Entradas", fromCents(inCents)],
-          ["Salidas", fromCents(outCents)],
-          ["Saldo final", fromCents(balanceCents)],
+          ["Saldo inicial", fromMoneyUnits(opening.cents)],
+          ["Entradas", fromMoneyUnits(inCents)],
+          ["Salidas", fromMoneyUnits(outCents)],
+          ["Saldo final", fromMoneyUnits(balanceCents)],
           [`Movimientos: ${rows.length}`, null],
           ...(opening.note ? [[opening.note, null]] : []),
         ],

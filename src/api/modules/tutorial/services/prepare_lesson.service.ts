@@ -1,7 +1,8 @@
 import { IToken } from "../../../interfaces/IToken.interface";
 import { DataBase } from "../../../../database";
 import { AppError } from "../../../../core/errors/AppError";
-import { fromCents, toCents } from "../../../../core/utils/money";
+import { roundMoney } from "../../../../utils/numbers";
+import { getCompanyMoneyScale } from "../../../../core/money/company_money_scale";
 import { todayInBusinessTz } from "../../../../utils/dateUtils";
 import { createQuotation } from "../../quotation/services/create/quotation.service";
 import { changeQuotationStatus } from "../../quotation/services/update/quotation.service";
@@ -92,14 +93,17 @@ const createPracticeQuotation = async (companyId: number, user: IToken): Promise
 
 // Aceptada con la mitad de adelanto en efectivo, como lo haría el equipo.
 const acceptWithAdvance = async (quotationId: number, user: IToken) => {
-  const quotation = await DataBase.instance.quotation.findByPk(quotationId, { attributes: ["id", "total"] });
+  const quotation = await DataBase.instance.quotation.findByPk(quotationId, { attributes: ["id", "total", "company_id"] });
   if (!quotation) throw new AppError(404, "No se encontró la cotización de práctica");
+  // La mitad, con los decimales de la empresa de práctica (02-dic, "Montos con 4
+  // decimales": copia las funcionalidades de la empresa real).
+  const scale = await getCompanyMoneyScale(quotation.company_id);
   await changeQuotationStatus({
     quotationId,
     nextStatus: "accepted",
     updatedBy: user.userId,
     advancePayment: {
-      amount: fromCents(Math.round(toCents(quotation.total) / 2)),
+      amount: roundMoney(Number(quotation.total) / 2, scale),
       method: "cash",
       paid_at: todayInBusinessTz(),
       notes: "Adelanto (práctica)",

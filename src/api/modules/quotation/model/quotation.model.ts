@@ -1,5 +1,5 @@
 import { BuildOptions, DataTypes, Model, Sequelize } from "sequelize";
-import { roundMoney } from "../../../../utils/numbers";
+import { DEFAULT_MONEY_SCALE, MoneyScale, roundMoney } from "../../../../utils/numbers";
 
 export type QuotationStatus =
   // Pedido que llegó desde la web (POST /public/quotation-request): el
@@ -56,11 +56,20 @@ export const QUOTATION_STATUS_LABEL: Record<QuotationStatus, string> = {
 // redondea a céntimos (medio céntimo hacia arriba): 374.25 -> IGV 67.37,
 // total 441.62. El reparto por producto que muestran el PDF y la pantalla
 // sale de este mismo monto (ver services/shared/igv_breakdown.ts).
-export const computeQuotationIgv = (subtotal: number, includesIgv: boolean, igvRate: number): number =>
-  includesIgv ? roundMoney(subtotal * igvRate) : 0;
+// `scale`: decimales de la empresa (4 con "Montos con 4 decimales", 02-dic).
+export const computeQuotationIgv = (
+  subtotal: number,
+  includesIgv: boolean,
+  igvRate: number,
+  scale: MoneyScale = DEFAULT_MONEY_SCALE
+): number => (includesIgv ? roundMoney(subtotal * igvRate, scale) : 0);
 
-export const computeQuotationTotal = (subtotal: number, includesIgv: boolean, igvRate: number): number =>
-  roundMoney(subtotal + computeQuotationIgv(subtotal, includesIgv, igvRate));
+export const computeQuotationTotal = (
+  subtotal: number,
+  includesIgv: boolean,
+  igvRate: number,
+  scale: MoneyScale = DEFAULT_MONEY_SCALE
+): number => roundMoney(subtotal + computeQuotationIgv(subtotal, includesIgv, igvRate, scale), scale);
 
 export interface QuotationAttributes {
   id: number;
@@ -124,9 +133,9 @@ export function QuotationFactory(sequelize: Sequelize): QuotationStatic {
       business_unit_id: { type: DataTypes.BIGINT, allowNull: true },
       client_id: { type: DataTypes.BIGINT, allowNull: false },
       status: { type: DataTypes.ENUM(...QUOTATION_STATUSES), allowNull: false, defaultValue: "pending" },
-      subtotal: { type: DataTypes.DECIMAL(10, 2), allowNull: false, defaultValue: 0 },
-      total: { type: DataTypes.DECIMAL(10, 2), allowNull: false, defaultValue: 0 },
-      total_paid: { type: DataTypes.DECIMAL(10, 2), allowNull: false, defaultValue: 0 },
+      subtotal: { type: DataTypes.DECIMAL(12, 4), allowNull: false, defaultValue: 0 },
+      total: { type: DataTypes.DECIMAL(12, 4), allowNull: false, defaultValue: 0 },
+      total_paid: { type: DataTypes.DECIMAL(12, 4), allowNull: false, defaultValue: 0 },
       includes_delivery: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: false },
       includes_design: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: false },
       includes_igv: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: false },

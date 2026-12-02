@@ -10,7 +10,7 @@ export interface CashLedgerOpeningAttributes {
   account_key: number;
   payment_account_id: number | null;
   account_name: string; // nombre de la cuenta al guardar (foto)
-  amount: number; // DECIMAL(14,2), puede ser negativo
+  amount: number; // DECIMAL(16,4), puede ser negativo
   history_amount: number | null; // informativo: neto de Caja antes de start_date
   created_by: number;
   created_at: Date;
@@ -39,8 +39,8 @@ export function CashLedgerOpeningFactory(sequelize: Sequelize): CashLedgerOpenin
       account_key: { type: DataTypes.BIGINT, allowNull: false },
       payment_account_id: { type: DataTypes.BIGINT, allowNull: true },
       account_name: { type: DataTypes.STRING(150), allowNull: false },
-      amount: { type: DataTypes.DECIMAL(14, 2), allowNull: false },
-      history_amount: { type: DataTypes.DECIMAL(14, 2), allowNull: true },
+      amount: { type: DataTypes.DECIMAL(16, 4), allowNull: false },
+      history_amount: { type: DataTypes.DECIMAL(16, 4), allowNull: true },
       created_by: { type: DataTypes.BIGINT, allowNull: false },
       created_at: { type: DataTypes.DATE, allowNull: false },
       updated_by: { type: DataTypes.BIGINT, allowNull: false },

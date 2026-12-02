@@ -38,7 +38,7 @@ export function EmployeeDebtPaymentFactory(sequelize: Sequelize): EmployeeDebtPa
       id: { type: DataTypes.BIGINT, allowNull: false, primaryKey: true, autoIncrement: true },
       company_id: { type: DataTypes.BIGINT, allowNull: false },
       user_id: { type: DataTypes.BIGINT, allowNull: false },
-      amount: { type: DataTypes.DECIMAL(10, 2), allowNull: false },
+      amount: { type: DataTypes.DECIMAL(12, 4), allowNull: false },
       payment_account_id: { type: DataTypes.BIGINT, allowNull: true },
       operation_number: { type: DataTypes.STRING(50), allowNull: true },
       paid_at: { type: DataTypes.DATEONLY, allowNull: false },

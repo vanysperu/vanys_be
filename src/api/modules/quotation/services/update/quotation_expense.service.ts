@@ -28,6 +28,7 @@ import { assertEmployeeAvailable } from "../../../employee_debt/services/shared/
 import { FundingSource } from "../../../purchase_order/model/purchase_order_item_purchase.model";
 import { liveDebtOf, userDisplayName } from "../../../purchase_order/services/shared/purchase_lock.service";
 import { assertExpenseDebtAllowsChange, lockExpenseDebt, syncExpenseDebt } from "../shared/expense_debt";
+import { assertMoneyScale, getCompanyMoneyScale } from "../../../../../core/money/company_money_scale";
 
 // Campos corregibles de un gasto MANUAL. La cotización no (el gasto sería de
 // otra cotización: se anula y se registra en la correcta).
@@ -224,6 +225,8 @@ export async function correctQuotationExpense({
       throw new AppError(409, "Este gasto está anulado: restáuralo antes de corregirlo", undefined, "EXPENSE_ANNULLED");
     }
 
+    // Decimales de la empresa (02-dic, "Montos con 4 decimales").
+    assertMoneyScale(await getCompanyMoneyScale(quotation.company_id, transaction), [{ value: input.amount, label: "El monto" }]);
     const debt = await lockExpenseDebt(expenseId, transaction);
     const previous = snapshotOf(expense, debt);
     const next = requestedSnapshot(previous, input, updatedBy);

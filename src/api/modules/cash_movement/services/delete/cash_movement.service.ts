@@ -8,6 +8,7 @@ import { LogAction } from "../../../logs/model/log.model";
 import { recordMoneyCorrection } from "../../../money_correction/services/create/money_correction.service";
 import { cashChangeNote } from "../update/cash_change_note";
 import { releaseGeneralExpenseInvoice } from "../../../invoice/services/shared/general_expense";
+import { formatSoles } from "../../../../../core/utils/money";
 
 /**
  * Anula o reactiva un movimiento de caja.
@@ -108,7 +109,7 @@ const disableOrEnableCashMovementById = async ({
     });
 
     const direction = movement.direction === "income" ? "ingreso" : "egreso";
-    const amount = Number(movement.amount).toFixed(2);
+    const amount = formatSoles(movement.amount);
     const note = cashChangeNote(cash);
     const reasonNote = cash.kind === "adjustment" && reason !== null ? `. Motivo: ${reason}` : "";
 
@@ -118,8 +119,8 @@ const disableOrEnableCashMovementById = async ({
         action: nextIsDeleted ? LogAction.DISABLE : LogAction.ACTIVE,
         module: "cash_movement",
         description: nextIsDeleted
-          ? `Anuló el ${direction} de S/ ${amount} (movimiento #${movementId})${note}${reasonNote}`
-          : `Reactivó el ${direction} de S/ ${amount} (movimiento #${movementId})${note}${reasonNote}`,
+          ? `Anuló el ${direction} de ${amount} (movimiento #${movementId})${note}${reasonNote}`
+          : `Reactivó el ${direction} de ${amount} (movimiento #${movementId})${note}${reasonNote}`,
         company_id: movement.company_id,
       },
       transaction

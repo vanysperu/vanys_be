@@ -85,7 +85,7 @@ movimiento manual (`cash_movement.create.button`, `.update.button`,
 
 ## Campos especiales
 - `occurred_at` DATE (día de Lima, nunca futuro, mismas reglas que todo el dinero).
-- `amount` DECIMAL(10,2) > 0, máximo 2 decimales.
+- `amount` DECIMAL(12,4) > 0, con los decimales de la empresa (2, o 4 con "Montos con 4 decimales", 02-dic).
 - Auditoría `created_*`/`updated_*` en UTC; en las respuestas salen como
   `{ date, time }` de Lima.
 - Índices: `(company_id, occurred_at)`, `business_unit_id`, cuentas, `created_at`.

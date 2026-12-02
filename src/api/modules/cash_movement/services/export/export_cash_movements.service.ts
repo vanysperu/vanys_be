@@ -1,6 +1,6 @@
 import { assertExportSize, EXPORT_MAX_ROWS } from "../../../../../core/excel/excel_export";
 import { ExcelSheet } from "../../../../../core/excel/excel_export.types";
-import { excelDate, excelMoney, quotationCodeOf } from "../../../../../core/excel/excel_format";
+import { excelDate, excelMoney, quotationCodeOf, excelMoneyDecimalsFor } from "../../../../../core/excel/excel_format";
 import { loadGeneralVariableNames } from "../../../../../core/excel/excel_labels";
 import { CashFlowSource, CashMovementListFilter, getCashMovementsList } from "../find/cash_movement.service";
 
@@ -21,6 +21,8 @@ export const SOURCE_LABEL: Record<CashFlowSource, string> = {
  * saldo por cuenta (los mismos del recuadro de Caja).
  */
 export async function exportCashMovementsService(filters: Omit<CashMovementListFilter, "page" | "limit">): Promise<ExcelSheet[]> {
+  // Decimales del dinero de la empresa del reporte (02-dic, "Montos con 4 decimales").
+  const moneyDecimals = await excelMoneyDecimalsFor(filters.companyId);
   const result = await getCashMovementsList({ ...filters, page: 1, limit: EXPORT_MAX_ROWS });
   assertExportSize(result.meta.total);
   const categories = await loadGeneralVariableNames("cash_movement_type", filters.companyId);
@@ -48,6 +50,7 @@ export async function exportCashMovementsService(filters: Omit<CashMovementListF
   return [
     {
       name: "Movimientos",
+      moneyDecimals,
       columns: [
         { header: "Fecha", width: 12 },
         { header: "Tipo", width: 9 },
@@ -66,6 +69,7 @@ export async function exportCashMovementsService(filters: Omit<CashMovementListF
     },
     {
       name: "Resumen",
+      moneyDecimals,
       columns: [
         { header: "Cuenta", width: 24 },
         { header: "Entradas", type: "money" },

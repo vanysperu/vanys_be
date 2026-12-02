@@ -1,6 +1,6 @@
 import { Transaction } from "sequelize";
 import { DataBase } from "../../../../../database";
-import { toCents } from "../../../../../core/utils/money";
+import { toMoneyUnits } from "../../../../../core/utils/money";
 import { createLogService } from "../../../logs/services/create/log.services";
 import { LogAction } from "../../../logs/model/log.model";
 import {
@@ -108,7 +108,7 @@ export function driftedAccounts(
 ): number[] {
   const freshByKey = new Map(fresh.map((row) => [row.account_key, row]));
   const keys = new Set([...stored.keys(), ...freshByKey.keys()]);
-  const differs = (a: number | undefined, b: number | undefined) => toCents(a ?? 0) !== toCents(b ?? 0);
+  const differs = (a: number | undefined, b: number | undefined) => toMoneyUnits(a ?? 0) !== toMoneyUnits(b ?? 0);
   return [...keys].filter((key) => {
     const before = stored.get(key);
     const after = freshByKey.get(key);

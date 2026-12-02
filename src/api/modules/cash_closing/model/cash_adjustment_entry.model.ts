@@ -19,7 +19,7 @@ export interface CashAdjustmentEntryAttributes {
   affected_period: string; // YYYY-MM
   entry_date: string; // DATEONLY
   direction: CashDirection;
-  amount: number; // DECIMAL(12,2) con signo, relativo a direction; nunca 0
+  amount: number; // DECIMAL(14,4) con signo, relativo a direction; nunca 0
   payment_account_id: number | null;
   quotation_id: number | null;
   purchase_order_id: number | null;
@@ -54,7 +54,7 @@ export function CashAdjustmentEntryFactory(sequelize: Sequelize): CashAdjustment
       affected_period: { type: DataTypes.CHAR(7), allowNull: false },
       entry_date: { type: DataTypes.DATEONLY, allowNull: false },
       direction: { type: DataTypes.ENUM("income", "expense"), allowNull: false },
-      amount: { type: DataTypes.DECIMAL(12, 2), allowNull: false },
+      amount: { type: DataTypes.DECIMAL(14, 4), allowNull: false },
       payment_account_id: { type: DataTypes.BIGINT, allowNull: true },
       quotation_id: { type: DataTypes.BIGINT, allowNull: true },
       purchase_order_id: { type: DataTypes.BIGINT, allowNull: true },

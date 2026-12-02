@@ -9,6 +9,7 @@ import {
   describeTransfer,
   loadTransferItem,
 } from "../shared/transfer_shared";
+import { assertMoneyScale, getCompanyMoneyScale } from "../../../../../core/money/company_money_scale";
 
 /**
  * Registra una transferencia entre dos cuentas de la empresa. Una sola fila y
@@ -21,6 +22,8 @@ export async function createCashTransferService(input: CreateCashTransferInput):
   return DataBase.instance.sequelize.transaction(async (transaction) => {
     // Una transferencia nueva no entra en un mes ya cerrado.
     await assertTransferDateOpen(input.companyId, input.occurredAt, transaction);
+    // Decimales de la empresa (02-dic, "Montos con 4 decimales").
+    assertMoneyScale(await getCompanyMoneyScale(input.companyId, transaction), [{ value: input.amount, label: "El monto" }]);
 
     const now = nowUtc();
     const created = await DataBase.instance.cash_transfer.create(

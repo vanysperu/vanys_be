@@ -1,6 +1,6 @@
 import { Transaction } from "sequelize";
 import { DataBase } from "../../../../../database";
-import { formatSoles, fromCents } from "../../../../../core/utils/money";
+import { formatSoles, fromMoneyUnits } from "../../../../../core/utils/money";
 import { nowUtc } from "../../../../../utils/dateUtils";
 import { reconcileInvoiceAfterRemoval } from "../../../invoice/services/shared/purchase_invoice_link";
 import { createLogService } from "../../../logs/services/create/log.services";
@@ -46,7 +46,7 @@ const removeReimbursements = async (plan: QuotationResetPlan, actorId: number, t
     await DataBase.instance.sequelize.query(
       "UPDATE employee_debt_payment SET amount = amount - :removed, updated_by = :actorId, updated_at = :now WHERE id = :id",
       {
-        replacements: { removed: fromCents(reimbursement.removedCents), actorId, now: nowUtc(), id: reimbursement.id },
+        replacements: { removed: fromMoneyUnits(reimbursement.removedCents), actorId, now: nowUtc(), id: reimbursement.id },
         transaction,
       }
     );

@@ -4,6 +4,7 @@ import { DataBase } from "../../../../../database";
 import { AppError } from "../../../../../core/errors/AppError";
 import { InvoiceDetailsInput } from "../../types/invoice.types";
 import { InvoiceDetails } from "./register_invoice";
+import { assertMoneyScale, getCompanyMoneyScale } from "../../../../../core/money/company_money_scale";
 
 // "f001 - 123" -> "F001-123": así el aviso de factura repetida no depende de
 // cómo la tipeó cada persona.
@@ -22,6 +23,8 @@ export async function resolveInvoiceDetails(
   companyId: number,
   transaction: Transaction
 ): Promise<InvoiceDetails> {
+  // Decimales de la empresa (02-dic, "Montos con 4 decimales").
+  assertMoneyScale(await getCompanyMoneyScale(companyId, transaction), [{ value: input.total, label: "El total" }]);
   const supplierId = input.supplierId ?? null;
   if (supplierId !== null) {
     const supplier = await DataBase.instance.supplier.findOne({

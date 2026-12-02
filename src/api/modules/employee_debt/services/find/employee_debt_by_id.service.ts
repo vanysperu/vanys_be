@@ -2,7 +2,7 @@ import { QueryTypes } from "sequelize";
 import { DataBase } from "../../../../../database";
 import { AppError } from "../../../../../core/errors/AppError";
 import { isOutOfWriteScope, WriteScope } from "../../../../../core/rbac/writeScope";
-import { fromCents, toCents } from "../../../../../core/utils/money";
+import { fromMoneyUnits, toMoneyUnits } from "../../../../../core/utils/money";
 import { toDateOnlyString } from "../../../../../utils/dateUtils";
 import { correctionsCountSql } from "../../../money_correction/services/shared/corrections_count";
 import { EmployeeDebtOrigin, EmployeeDebtStatus } from "../../model/employee_debt.model";
@@ -76,8 +76,8 @@ const findEmployeeDebtById = async ({ debtId, scope }: { debtId: number; scope: 
     throw new AppError(404, "La deuda no existe");
   }
 
-  const amountCents = toCents(row.amount);
-  const paidCents = toCents(row.paid_amount);
+  const amountCents = toMoneyUnits(row.amount);
+  const paidCents = toMoneyUnits(row.paid_amount);
   return {
     id: Number(row.id),
     company_id: Number(row.company_id),
@@ -89,9 +89,9 @@ const findEmployeeDebtById = async ({ debtId, scope }: { debtId: number; scope: 
     business_unit_id: row.business_unit_id === null ? null : Number(row.business_unit_id),
     business_unit_name: row.business_unit_name,
     incurred_at: toDateOnlyString(row.incurred_at),
-    amount: fromCents(amountCents),
-    paid_amount: fromCents(paidCents),
-    pending_amount: row.status === "pending" ? fromCents(amountCents - paidCents) : 0,
+    amount: fromMoneyUnits(amountCents),
+    paid_amount: fromMoneyUnits(paidCents),
+    pending_amount: row.status === "pending" ? fromMoneyUnits(amountCents - paidCents) : 0,
     status: row.status,
     paid_at: row.paid_at === null ? null : toDateOnlyString(row.paid_at),
     quotation_id: row.quotation_id,

@@ -8,6 +8,8 @@ import { LogAction } from "../../logs/model/log.model";
 import { resolvePaymentAccountId } from "../../variable_general/services/shared/payment_account.service";
 import { LoanDto, UpdateLoanInput } from "../types/loan.types";
 import { assertLoanDateOpen, assertLoanWritable, computeInterest, loadLoanDto, loadReadableLoan } from "./shared/loan_shared";
+import { formatSoles } from "../../../../core/utils/money";
+import { assertMoneyScale, getCompanyMoneyScale } from "../../../../core/money/company_money_scale";
 
 // Campos de dinero: cambian lo que salió de Caja o lo que se debe cobrar.
 const MONEY_FIELDS: (keyof UpdateLoanInput)[] = ["principal", "interestRate", "loanedAt", "paymentAccountId", "operationNumber"];
@@ -44,9 +46,12 @@ export async function updateLoanService(loanId: number, input: UpdateLoanInput, 
       input.paymentAccountId !== undefined
         ? await resolvePaymentAccountId({ accountId: input.paymentAccountId, companyId: Number(loan.company_id), required: false, transaction })
         : loan.payment_account_id;
-    const principal = roundMoney(input.principal ?? Number(loan.principal));
+    // Decimales de la empresa (02-dic, "Montos con 4 decimales"); la tasa es un %.
+    const scale = await getCompanyMoneyScale(loan.company_id, transaction);
+    assertMoneyScale(scale, [{ value: input.principal, label: "El monto prestado" }]);
+    const principal = roundMoney(input.principal ?? Number(loan.principal), scale);
     const interestRate = roundMoney(input.interestRate ?? Number(loan.interest_rate));
-    const interestAmount = computeInterest(principal, interestRate);
+    const interestAmount = computeInterest(principal, interestRate, scale);
     const loanedAt = input.loanedAt ?? toDateOnlyString(loan.loaned_at);
     const dueDate = input.dueDate !== undefined ? input.dueDate : loan.due_date;
     if (dueDate && dueDate < loanedAt) {
@@ -63,7 +68,7 @@ export async function updateLoanService(loanId: number, input: UpdateLoanInput, 
         principal,
         interest_rate: interestRate,
         interest_amount: interestAmount,
-        total_due: roundMoney(principal + interestAmount),
+        total_due: roundMoney(principal + interestAmount, scale),
         loaned_at: loanedAt,
         payment_account_id: paymentAccountId,
         operation_number: input.operationNumber !== undefined ? input.operationNumber : loan.operation_number,
@@ -77,7 +82,7 @@ export async function updateLoanService(loanId: number, input: UpdateLoanInput, 
         user_id: user.userId,
         action: LogAction.UPDATE,
         module: "loan",
-        description: `Corrigió el préstamo #${loanId}${touchesMoney ? ` (S/ ${principal.toFixed(2)} al ${interestRate}%)` : ""}`,
+        description: `Corrigió el préstamo #${loanId}${touchesMoney ? ` (${formatSoles(principal)} al ${interestRate}%)` : ""}`,
         company_id: Number(loan.company_id),
       },
       transaction

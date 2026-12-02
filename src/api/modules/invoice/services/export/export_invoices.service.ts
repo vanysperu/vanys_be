@@ -1,6 +1,6 @@
 import { assertExportSize, EXPORT_MAX_ROWS } from "../../../../../core/excel/excel_export";
 import { ExcelSheet } from "../../../../../core/excel/excel_export.types";
-import { excelDate, excelMoney } from "../../../../../core/excel/excel_format";
+import { excelDate, excelMoney, excelMoneyDecimalsFor } from "../../../../../core/excel/excel_format";
 import { InvoiceListFilter } from "../../types/invoice.types";
 import { listInvoicesService } from "../list.service";
 
@@ -10,6 +10,8 @@ import { listInvoicesService } from "../list.service";
  * compras que cubre y sus productos.
  */
 export async function exportInvoicesService(filters: Omit<InvoiceListFilter, "page" | "limit">): Promise<ExcelSheet> {
+  // Decimales del dinero de la empresa del reporte (02-dic, "Montos con 4 decimales").
+  const moneyDecimals = await excelMoneyDecimalsFor(filters.companyId);
   const result = await listInvoicesService({ ...filters, page: 1, limit: EXPORT_MAX_ROWS });
   assertExportSize(result.meta.total);
 
@@ -34,6 +36,7 @@ export async function exportInvoicesService(filters: Omit<InvoiceListFilter, "pa
 
   return {
     name: "Facturas",
+    moneyDecimals,
     columns: [
       { header: "Tipo", width: 10 },
       { header: "Registrada", width: 12 },

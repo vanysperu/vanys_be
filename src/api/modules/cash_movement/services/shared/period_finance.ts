@@ -5,6 +5,8 @@ import { getIgvRate } from "../../../quotation/services/shared/tax_config";
 import { periodBounds } from "../../../../../utils/dateUtils";
 import { EXPENSE_ACTIVE_SQL } from "./cash_flow.sql";
 import { excludePracticeCompaniesSql } from "../../../../../core/rbac/practiceScope";
+import { getCompanyMoneyScale } from "../../../../../core/money/company_money_scale";
+import { MAX_MONEY_SCALE, MoneyScale, roundMoney } from "../../../../../utils/numbers";
 
 // Resultado de un mes de Caja y el IGV que corresponde pagarle a SUNAT
 // (pedido explícito del usuario: "ver la ganancia que va del mes, lo que quedó
@@ -42,6 +44,11 @@ const MONTH_FORMAT = "%Y-%m";
 
 // IGV contenido en un monto que ya lo incluye: 118 con 18% -> 18.
 export const igvInsideAmount = (amount: number, rate: number): number => (rate > 0 ? (amount * rate) / (1 + rate) : 0);
+
+// Decimales con que se redondea el IGV estimado: los de la empresa del filtro;
+// sin empresa (Super Administrador mirando todas), 4.
+export const igvScaleOf = async (scope: StatisticsScope): Promise<MoneyScale> =>
+  scope.companyId ? getCompanyMoneyScale(scope.companyId) : MAX_MONEY_SCALE;
 
 // Fragmentos fijos del cálculo del IGV (texto del código, nunca valores del
 // usuario). Los usan el resumen del mes y el detalle "¿cómo se calculó?"
@@ -162,7 +169,10 @@ export async function getPeriodFinances(scope: StatisticsScope, periods: string[
   const companyIds = [...new Set(purchaseRows.map((row) => Number(row.company_id)))];
   const rates = new Map(await Promise.all(companyIds.map(async (id) => [id, await getIgvRate(id)] as const)));
 
-  const igvSales = new Map(igvSalesRows.map((row) => [row.bucket, toMoney(row.amount)]));
+  // El IGV (una división) se redondea a los decimales de la empresa (02-dic,
+  // "Montos con 4 decimales"); el Super Administrador mirando todas, a 4.
+  const scale = await igvScaleOf(scope);
+  const igvSales = new Map(igvSalesRows.map((row) => [row.bucket, roundMoney(Number(row.amount ?? 0), scale)]));
   const igvPurchases = new Map<string, number>();
   for (const row of purchaseRows) {
     const igv = igvInsideAmount(toMoney(row.amount), rates.get(Number(row.company_id)) ?? 0);
@@ -177,9 +187,9 @@ export async function getPeriodFinances(scope: StatisticsScope, periods: string[
       const expenses = point?.expenses ?? 0;
       const adjustments = point?.adjustments ?? 0;
       const result = toMoney(income - expenses + adjustments);
-      const sales = toMoney(igvSales.get(period));
-      const purchases = toMoney(igvPurchases.get(period));
-      const balance = toMoney(sales - purchases);
+      const sales = roundMoney(igvSales.get(period) ?? 0, scale);
+      const purchases = roundMoney(igvPurchases.get(period) ?? 0, scale);
+      const balance = roundMoney(sales - purchases, scale);
       const payable = Math.max(balance, 0);
       return [
         period,

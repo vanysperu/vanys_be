@@ -41,7 +41,7 @@ export function CashTransferFactory(sequelize: Sequelize): CashTransferStatic {
       business_unit_id: { type: DataTypes.BIGINT, allowNull: true },
       from_payment_account_id: { type: DataTypes.BIGINT, allowNull: true },
       to_payment_account_id: { type: DataTypes.BIGINT, allowNull: true },
-      amount: { type: DataTypes.DECIMAL(10, 2), allowNull: false },
+      amount: { type: DataTypes.DECIMAL(12, 4), allowNull: false },
       occurred_at: { type: DataTypes.DATEONLY, allowNull: false },
       description: { type: DataTypes.STRING(500), allowNull: true },
       operation_number: { type: DataTypes.STRING(50), allowNull: true },

@@ -2,7 +2,7 @@ import { QueryTypes, Transaction } from "sequelize";
 import { DataBase } from "../../../../../database";
 import { CashMovementDirection } from "../../model/cash_movement.model";
 import { buildPaginationMeta, PaginatedResult } from "../../../../../core/utils/paginate";
-import { fromCents, toCents } from "../../../../../core/utils/money";
+import { fromMoneyUnits, toMoneyUnits } from "../../../../../core/utils/money";
 import { toDateOnlyString, todayInBusinessTz } from "../../../../../utils/dateUtils";
 import {
   ADJUSTMENT_ENTRY_FROM_SQL,
@@ -897,7 +897,7 @@ const buildSummary = (rows: CashMovementListItem[]): CashMovementSummary => {
 
   for (const row of rows) {
     if (!row.moves_cash) continue;
-    const cents = toCents(row.amount);
+    const cents = toMoneyUnits(row.amount);
     const key = row.payment_account_id === null ? "cash" : String(row.payment_account_id);
     const current = accounts.get(key) ?? {
       id: row.payment_account_id,
@@ -937,19 +937,19 @@ const buildSummary = (rows: CashMovementListItem[]): CashMovementSummary => {
     .map((account) => ({
       payment_account_id: account.id,
       payment_account_name: account.name,
-      income: fromCents(account.income),
-      expense: fromCents(account.expense),
-      transfers: fromCents(account.transfers),
-      adjustments: fromCents(account.adjustments),
-      net: fromCents(account.income - account.expense + account.transfers + account.adjustments),
+      income: fromMoneyUnits(account.income),
+      expense: fromMoneyUnits(account.expense),
+      transfers: fromMoneyUnits(account.transfers),
+      adjustments: fromMoneyUnits(account.adjustments),
+      net: fromMoneyUnits(account.income - account.expense + account.transfers + account.adjustments),
     }));
 
   return {
-    income: fromCents(incomeCents),
-    expense: fromCents(expenseCents),
-    transfers: fromCents(transferCents),
-    adjustments: fromCents(adjustmentCents),
-    net: fromCents(incomeCents - expenseCents + transferCents + adjustmentCents),
+    income: fromMoneyUnits(incomeCents),
+    expense: fromMoneyUnits(expenseCents),
+    transfers: fromMoneyUnits(transferCents),
+    adjustments: fromMoneyUnits(adjustmentCents),
+    net: fromMoneyUnits(incomeCents - expenseCents + transferCents + adjustmentCents),
     by_account: byAccount,
   };
 };

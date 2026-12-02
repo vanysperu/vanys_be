@@ -1,3 +1,6 @@
+/// <reference lib="es2020.bigint" />
+import { DEFAULT_MONEY_SCALE, MoneyScale } from "../../../../../utils/numbers";
+
 // IGV por producto para el PDF y el detalle en pantalla (pedido explícito
 // del usuario: ver cuánto se paga por cada producto y su IGV).
 //
@@ -8,11 +11,12 @@
 // suma de los IGV por fila no daba el IGV del resumen, y a veces una misma
 // fila mostraba Subtotal + IGV distinto de su Total.
 //
-// Reparto por mayor residuo, en céntimos enteros: cada línea recibe su parte
-// proporcional truncada y los céntimos que faltan van a las líneas con mayor
-// fracción. Así cada fila cuadra (subtotal + IGV = total), la suma de las
-// filas es exactamente el resumen, y si el redondeo línea por línea ya
-// cuadraba, el resultado es ese mismo.
+// Reparto por mayor residuo, en unidades enteras (céntimos, o diezmilésimos
+// con "Montos con 4 decimales"): cada línea recibe su parte proporcional
+// truncada y las unidades que faltan van a las líneas con mayor fracción. Así
+// cada fila cuadra (subtotal + IGV = total), la suma de las filas es
+// exactamente el resumen, y si el redondeo línea por línea ya cuadraba, el
+// resultado es ese mismo.
 //
 // Espejo exacto en el frontend: grulla_fe modules/quotations/utils/quotationAmounts.ts.
 
@@ -22,38 +26,44 @@ export interface LineIgvAmounts {
   total: number;
 }
 
-const toCents = (amount: number | string): number => Math.round(Number(amount) * 100);
-
 export const allocateIgvByLine = <T extends { subtotal: number | string }>(
   lines: T[],
-  igvTotal: number
+  igvTotal: number,
+  scale: MoneyScale = DEFAULT_MONEY_SCALE
 ): Array<{ line: T; amounts: LineIgvAmounts }> => {
-  const lineCents = lines.map((line) => toCents(line.subtotal));
-  const baseCents = lineCents.reduce((sum, cents) => sum + cents, 0);
-  const igvCents = baseCents > 0 ? Math.max(toCents(igvTotal), 0) : 0;
+  const factor = 10 ** scale;
+  const toUnits = (amount: number | string): number => Math.round(Number(amount) * factor);
 
-  // Parte entera y residuo con aritmética entera (exacta mientras el
-  // producto no pase de 2^53: cotizaciones de hasta ~S/ 2 millones).
-  const shares = lineCents.map((cents, index) => {
-    const product = cents * igvCents;
-    const remainder = baseCents > 0 ? product % baseCents : 0;
-    return { index, floor: baseCents > 0 ? (product - remainder) / baseCents : 0, remainder };
+  const lineUnits = lines.map((line) => toUnits(line.subtotal));
+  const baseUnits = lineUnits.reduce((sum, units) => sum + units, 0);
+  const igvUnits = baseUnits > 0 ? Math.max(toUnits(igvTotal), 0) : 0;
+
+  // Parte entera y residuo con BigInt: con 4 decimales, unidades × IGV pasa de
+  // 2^53 en cotizaciones grandes y un Number perdería exactitud.
+  const base = BigInt(baseUnits);
+  const igv = BigInt(igvUnits);
+  const zero = BigInt(0);
+  const shares = lineUnits.map((units, index) => {
+    if (baseUnits <= 0) return { index, floor: 0, remainder: zero };
+    const product = BigInt(units) * igv;
+    const remainder = product % base;
+    return { index, floor: Number((product - remainder) / base), remainder };
   });
 
   const assigned = shares.reduce((sum, share) => sum + share.floor, 0);
-  const extraCents = new Set(
+  const extraUnits = new Set(
     [...shares]
-      .sort((a, b) => b.remainder - a.remainder || a.index - b.index)
-      .slice(0, Math.max(igvCents - assigned, 0))
+      .sort((a, b) => (b.remainder > a.remainder ? 1 : b.remainder < a.remainder ? -1 : a.index - b.index))
+      .slice(0, Math.max(igvUnits - assigned, 0))
       .map((share) => share.index)
   );
 
   return lines.map((line, index) => {
-    const cents = lineCents[index] ?? 0;
-    const lineIgvCents = (shares[index]?.floor ?? 0) + (extraCents.has(index) ? 1 : 0);
+    const units = lineUnits[index] ?? 0;
+    const lineIgvUnits = (shares[index]?.floor ?? 0) + (extraUnits.has(index) ? 1 : 0);
     return {
       line,
-      amounts: { subtotal: cents / 100, igv: lineIgvCents / 100, total: (cents + lineIgvCents) / 100 },
+      amounts: { subtotal: units / factor, igv: lineIgvUnits / factor, total: (units + lineIgvUnits) / factor },
     };
   });
 };

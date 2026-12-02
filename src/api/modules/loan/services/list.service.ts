@@ -2,7 +2,7 @@ import { QueryTypes } from "sequelize";
 import { DataBase } from "../../../../database";
 import { buildPaginationMeta, getOffset, PaginatedResult } from "../../../../core/utils/paginate";
 import { todayInBusinessTz } from "../../../../utils/dateUtils";
-import { roundMoney } from "../../../../utils/numbers";
+import { MAX_MONEY_SCALE, roundMoney } from "../../../../utils/numbers";
 import { LoanDto, LoanListParams, LoanListSummary } from "../types/loan.types";
 import { LOAN_SELECT_SQL, LoanRow, toLoanDto } from "./shared/loan_shared";
 
@@ -64,8 +64,9 @@ export async function listLoansService(params: LoanListParams): Promise<Paginate
     data: rows.map(toLoanDto),
     meta: buildPaginationMeta(Number(summaryRow?.total ?? 0), params.page, params.limit),
     summary: {
-      outstanding_balance: roundMoney(Number(summaryRow?.outstanding_balance ?? 0)),
-      interest_collected: roundMoney(Number(summaryRow?.interest_collected ?? 0)),
+      // Sumas a S/ 0.0001: igual para empresas de 2 decimales (02-dic).
+      outstanding_balance: roundMoney(Number(summaryRow?.outstanding_balance ?? 0), MAX_MONEY_SCALE),
+      interest_collected: roundMoney(Number(summaryRow?.interest_collected ?? 0), MAX_MONEY_SCALE),
     },
   };
 }

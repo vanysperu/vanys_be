@@ -7,7 +7,8 @@ import { IToken } from "../../../../interfaces/IToken.interface";
 import { getIgvRate } from "../shared/tax_config";
 import { logQuotationEvent } from "../timeline/quotation_event.service";
 import { computeQuotationTotal } from "../../model/quotation.model";
-import { roundMoney } from "../../../../../utils/numbers";
+import { roundMoney, solesText } from "../../../../../utils/numbers";
+import { getCompanyMoneyScale } from "../../../../../core/money/company_money_scale";
 
 // Estados cerrados: la cotización ya no se toca.
 const CLOSED_STATUSES = ["rejected", "cancelled", "expired", "finished"];
@@ -74,17 +75,20 @@ export async function setItemExclusionService(itemId: number, excluded: boolean,
       }
     }
 
+    // Decimales de la empresa (02-dic, "Montos con 4 decimales").
+    const scale = await getCompanyMoneyScale(quotation.company_id, transaction);
     const subtotal = roundMoney(
       items
         .filter((row) => (Number(row.id) === itemId ? !excluded : !row.is_excluded))
-        .reduce((sum, row) => sum + Number(row.subtotal), 0)
+        .reduce((sum, row) => sum + Number(row.subtotal), 0),
+      scale
     );
-    const total = roundMoney(computeQuotationTotal(subtotal, Boolean(quotation.includes_igv), await getIgvRate(Number(quotation.company_id))));
+    const total = computeQuotationTotal(subtotal, Boolean(quotation.includes_igv), await getIgvRate(Number(quotation.company_id)), scale);
     const totalPaid = Number(quotation.total_paid);
     if (totalPaid > total) {
       throw new AppError(
         400,
-        `No se puede: el cliente ya pagó S/ ${totalPaid.toFixed(2)} y el nuevo total sería S/ ${total.toFixed(2)}. Corrige los pagos primero.`,
+        `No se puede: el cliente ya pagó ${solesText(totalPaid, scale)} y el nuevo total sería ${solesText(total, scale)}. Corrige los pagos primero.`,
         undefined,
         "TOTAL_BELOW_PAID"
       );
@@ -103,7 +107,7 @@ export async function setItemExclusionService(itemId: number, excluded: boolean,
     await logQuotationEvent({
       quotationId: Number(quotation.id),
       action: excluded ? "item_excluded" : "item_included",
-      description: `${excluded ? "No aceptado" : "Reactivado"}: ${label} (total S/ ${previousTotal.toFixed(2)} → S/ ${total.toFixed(2)})`,
+      description: `${excluded ? "No aceptado" : "Reactivado"}: ${label} (total ${solesText(previousTotal, scale)} → ${solesText(total, scale)})`,
       actorId: user.userId,
       transaction,
     });

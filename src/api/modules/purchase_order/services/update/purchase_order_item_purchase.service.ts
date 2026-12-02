@@ -4,7 +4,7 @@ import { AppError } from "../../../../../core/errors/AppError";
 import { beginCashChange } from "../../../../../core/money/cashPeriod";
 import { cashChangeNote } from "../../../cash_movement/services/update/cash_change_note";
 import { WriteScope } from "../../../../../core/rbac/writeScope";
-import { formatSoles, toCents } from "../../../../../core/utils/money";
+import { formatSoles, toMoneyUnits } from "../../../../../core/utils/money";
 import { nowUtc, toDateOnlyString } from "../../../../../utils/dateUtils";
 import { recalculateDebtsState } from "../../../employee_debt/services/shared/debt_state.service";
 import { assertEmployeeAvailable, debtBelowReimbursedError } from "../../../employee_debt/services/shared/funded_debt";
@@ -46,6 +46,7 @@ import {
   recalculatePurchaseOrderStatus,
   sumPurchasedQuantity,
 } from "../shared/purchase_order_status.service";
+import { assertMoneyScale, getCompanyMoneyScale } from "../../../../../core/money/company_money_scale";
 
 // Campos corregibles de una compra. NO: el item ni la cotización (una compra
 // de otro producto es otra compra: se anula y se registra la correcta).
@@ -243,11 +244,11 @@ const assertDebtRules = async (
   transaction: Transaction
 ) => {
   const liveDebt = liveDebtOf(locked.debt);
-  const paidCents = liveDebt ? toCents(liveDebt.paid_amount) : 0;
+  const paidCents = liveDebt ? toMoneyUnits(liveDebt.paid_amount) : 0;
   if (!liveDebt || paidCents === 0) return;
   if (next.funding_source === "company") throw await debtReimbursedError(liveDebt, transaction);
   if (next.paid_by_user_id !== previous.paid_by_user_id) throw await debtReimbursedError(liveDebt, transaction);
-  if (toCents(next.amount) < paidCents) throw debtBelowReimbursedError(liveDebt);
+  if (toMoneyUnits(next.amount) < paidCents) throw debtBelowReimbursedError(liveDebt);
 };
 
 /**
@@ -353,6 +354,8 @@ export async function correctPurchase({
     const locked = await lockPurchaseForWrite(purchaseId, scope, transaction);
     const { item, purchaseOrder, purchase, expense } = locked;
     if (purchase.is_deleted) throw purchaseAnnulledError();
+    // Decimales de la empresa (02-dic, "Montos con 4 decimales").
+    assertMoneyScale(await getCompanyMoneyScale(purchaseOrder.company_id, transaction), [{ value: input.amount, label: "El monto" }]);
 
     const previous = snapshotOf(locked);
     const next = requestedSnapshot(previous, input, updatedBy);

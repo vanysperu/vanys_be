@@ -1,6 +1,6 @@
 import { Op, Transaction } from "sequelize";
 import { DataBase } from "../../../../../database";
-import { fromCents, toCents } from "../../../../../core/utils/money";
+import { fromMoneyUnits, toMoneyUnits } from "../../../../../core/utils/money";
 import { nowUtc } from "../../../../../utils/dateUtils";
 import { MoneyCorrectionSource } from "../../../money_correction/types/money_correction.types";
 import { AdjustmentLeg } from "../../types/cash_closing.types";
@@ -44,7 +44,7 @@ export async function insertAdjustmentLegs({
     affected_period: leg.affectedPeriod,
     entry_date: leg.entryDate,
     direction: leg.direction,
-    amount: fromCents(leg.amountCents),
+    amount: fromMoneyUnits(leg.amountCents),
     payment_account_id: leg.paymentAccountId,
     quotation_id: leg.quotationId,
     purchase_order_id: leg.purchaseOrderId,
@@ -91,7 +91,7 @@ export async function loadRowHolds(
     affectedPeriod: row.affected_period,
     entryDate: String(row.entry_date),
     direction: row.direction,
-    amountCents: toCents(row.amount),
+    amountCents: toMoneyUnits(row.amount),
     paymentAccountId: nullableId(row.payment_account_id),
     businessUnitId: nullableId(row.business_unit_id),
     quotationId: nullableId(row.quotation_id),

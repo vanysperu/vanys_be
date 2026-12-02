@@ -218,7 +218,7 @@ llama a SU endpoint. Botón por fuente: manual `cash_movement.update.button`,
   `20261018100100-add-payment-account-to-money-movements.js`.
 - `occurred_at` es `DATEONLY` (la fecha que declara el usuario, no el
   `created_at` del registro).
-- `amount` es `DECIMAL(10,2)`; el tope de los validators es 99 999 999.99.
+- `amount` es `DECIMAL(12,4)` desde el 02-dic (antes 10,2); el tope de los validators es 99 999 999.9999 y los decimales son los de la empresa (4 con "Montos con 4 decimales", 02-dic).
 
 ## Resultado del mes e IGV (`services/shared/period_finance.ts`)
 Pedido explícito del usuario: ver la ganancia que va del mes, lo que quedó neto en cada

@@ -8,6 +8,8 @@ import { isPracticeCompany } from "../../../../../core/rbac/practiceScope";
 import { quotationCode } from "../../../invoice/services/shared/drive_copy";
 import { logQuotationEvent } from "../timeline/quotation_event.service";
 import { assertShareable, buildPublicQuotationUrl, ensurePublicLink, findReadableQuotation } from "./public_link.shared";
+import { solesText } from "../../../../../utils/numbers";
+import { getCompanyMoneyScale } from "../../../../../core/money/company_money_scale";
 
 export interface SendQuotationEmailInput {
   to: string;
@@ -62,7 +64,8 @@ export async function sendQuotationEmailService(
           companyName: company?.business_name ?? "Vanys",
           quotationCode: code,
           clientName: client?.name ?? "",
-          total: formatSoles(quotation.total),
+          // Con los decimales de la empresa, igual que el PDF (02-dic, "Montos con 4 decimales").
+          total: solesText(quotation.total, await getCompanyMoneyScale(quotation.company_id)),
           validUntil: quotation.valid_until ? formatDateOnlyEsPe(quotation.valid_until) : null,
           message: input.message,
           link: includesLink ? buildPublicQuotationUrl(link.code) : null,

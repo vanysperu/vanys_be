@@ -18,6 +18,8 @@ const PUBLIC_VIEW_KEYS = [
   "includesDesign",
   "includesIgv",
   "items",
+  // Decimales de la empresa para mostrar los montos (02-dic, "Montos con 4 decimales").
+  "moneyScale",
   "notes",
   "paymentAccounts",
   "productionDays",

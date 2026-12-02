@@ -8,6 +8,8 @@ import { LogAction } from "../../logs/model/log.model";
 import { resolvePaymentAccountId } from "../../variable_general/services/shared/payment_account.service";
 import { CreateLoanPaymentInput, LoanDto } from "../types/loan.types";
 import { assertLoanDateOpen, assertLoanWritable, loadLoanDto, loadReadableLoan, splitPayment } from "./shared/loan_shared";
+import { formatSoles } from "../../../../core/utils/money";
+import { assertMoneyScale, getCompanyMoneyScale } from "../../../../core/money/company_money_scale";
 
 /**
  * Registra un cobro de un préstamo (21-nov). Entra a Caja por la cuenta
@@ -29,15 +31,18 @@ export async function createLoanPaymentService(loanId: number, input: CreateLoan
       attributes: ["amount", "interest_part"],
       transaction,
     });
-    const paidSoFar = roundMoney(payments.reduce((sum, row) => sum + Number(row.amount), 0));
-    const interestSoFar = roundMoney(payments.reduce((sum, row) => sum + Number(row.interest_part), 0));
+    // Decimales de la empresa (02-dic, "Montos con 4 decimales").
+    const scale = await getCompanyMoneyScale(loan.company_id, transaction);
+    assertMoneyScale(scale, [{ value: input.amount, label: "El monto cobrado" }]);
+    const paidSoFar = roundMoney(payments.reduce((sum, row) => sum + Number(row.amount), 0), scale);
+    const interestSoFar = roundMoney(payments.reduce((sum, row) => sum + Number(row.interest_part), 0), scale);
     const totalDue = Number(loan.total_due);
-    const balance = roundMoney(totalDue - paidSoFar);
-    const amount = roundMoney(input.amount);
+    const balance = roundMoney(totalDue - paidSoFar, scale);
+    const amount = roundMoney(input.amount, scale);
     if (amount > balance) {
       throw new AppError(
         400,
-        `El cobro (S/ ${amount.toFixed(2)}) es mayor que el saldo del préstamo (S/ ${balance.toFixed(2)})`,
+        `El cobro (${formatSoles(amount)}) es mayor que el saldo del préstamo (${formatSoles(balance)})`,
         undefined,
         "LOAN_PAYMENT_EXCEEDS_BALANCE"
       );
@@ -51,7 +56,7 @@ export async function createLoanPaymentService(loanId: number, input: CreateLoan
       required: false,
       transaction,
     });
-    const split = splitPayment({ amount, totalDue, interestAmount: Number(loan.interest_amount), paidSoFar, interestSoFar });
+    const split = splitPayment({ amount, totalDue, interestAmount: Number(loan.interest_amount), paidSoFar, interestSoFar, scale });
     const now = nowUtc();
     await DataBase.instance.loan_payment.create(
       {
@@ -79,7 +84,7 @@ export async function createLoanPaymentService(loanId: number, input: CreateLoan
         user_id: user.userId,
         action: LogAction.CREATE,
         module: "loan",
-        description: `Cobró S/ ${amount.toFixed(2)} del préstamo #${loanId} (interés S/ ${split.interest_part.toFixed(2)})`,
+        description: `Cobró ${formatSoles(amount)} del préstamo #${loanId} (interés ${formatSoles(split.interest_part)})`,
         company_id: Number(loan.company_id),
       },
       transaction

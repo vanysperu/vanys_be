@@ -21,9 +21,17 @@ Administrador, con `requireSystemRole`). Seeder:
 | Código | Para qué |
 |--------|----------|
 | `supplier_stock` | Stock de proveedores (ítem 6) |
+| `four_decimals` | Montos con 4 decimales (02-dic): todo el dinero de la empresa con 4 decimales en vez de 2. Ver `core/money/company_money_scale.ts` |
 
 Cada ítem nuevo que necesite una agrega su código en
 `types/company_feature.types.ts` y en `services/shared/feature_catalog.ts`.
+
+## Montos con 4 decimales (`four_decimals`, 02-dic)
+- La consultan todos los services de dinero con `getCompanyMoneyScale(companyId)`
+  (`src/core/money/company_money_scale.ts`, caché de 30 s que `set_features`
+  limpia al instante).
+- No bloquea ninguna pantalla ni endpoint: cambia cuántos decimales se escriben,
+  se calculan y se muestran (`/access/me` → `features` incluye `four_decimals`).
 
 ## Cómo se usa
 - `GET /access/me` devuelve `features: string[]` (vacío para el Super

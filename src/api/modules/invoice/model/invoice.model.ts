@@ -64,7 +64,7 @@ export function InvoiceFactory(sequelize: Sequelize): InvoiceStatic {
       series_number: { type: DataTypes.STRING(30), allowNull: true },
       issue_date: { type: DataTypes.DATEONLY, allowNull: true },
       currency: { type: DataTypes.ENUM("PEN", "USD"), allowNull: true },
-      total: { type: DataTypes.DECIMAL(12, 2), allowNull: true },
+      total: { type: DataTypes.DECIMAL(14, 4), allowNull: true },
       counts_for_igv: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: true },
       description: { type: DataTypes.STRING(255), allowNull: false },
       file_name: { type: DataTypes.STRING(255), allowNull: true },

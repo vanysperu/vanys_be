@@ -2,7 +2,7 @@ import { QueryTypes } from "sequelize";
 import { DataBase } from "../../../../../database";
 import { buildPaginationMeta, PaginatedResult } from "../../../../../core/utils/paginate";
 import { toDateOnlyString, utcToBusinessParts } from "../../../../../utils/dateUtils";
-import { fromCents, toCents } from "../../../../../core/utils/money";
+import { fromMoneyUnits, toMoneyUnits } from "../../../../../core/utils/money";
 import {
   AllocationSnapshot,
   ListMoneyCorrectionsInput,
@@ -151,13 +151,13 @@ const mergePosting = (
 ): MoneyCorrectionAdjustmentPosting[] => {
   const accountId = row.payment_account_id === null ? null : Number(row.payment_account_id);
   const existing = postings.find((item) => item.payment_account_id === accountId && item.direction === row.direction);
-  const amountCents = (existing ? toCents(existing.amount) : 0) + toCents(row.amount);
+  const amountCents = (existing ? toMoneyUnits(existing.amount) : 0) + toMoneyUnits(row.amount);
   const posting: MoneyCorrectionAdjustmentPosting = {
     payment_account_id: accountId,
     payment_account_name: accountId === null ? "Efectivo" : (row.payment_account_name ?? "Cuenta"),
     direction: row.direction,
-    amount: fromCents(amountCents),
-    net_effect: fromCents(row.direction === "income" ? amountCents : -amountCents),
+    amount: fromMoneyUnits(amountCents),
+    net_effect: fromMoneyUnits(row.direction === "income" ? amountCents : -amountCents),
   };
   if (!existing) return [...postings, posting];
   return postings.map((item) => (item === existing ? posting : item));
@@ -210,7 +210,7 @@ async function loadAdjustmentSummaries(ids: number[]): Promise<Map<number, Money
         {
           ...summary,
           affected_period: summary.affected_periods[0] ?? null,
-          net_effect: fromCents(summary.postings.reduce((total, posting) => total + toCents(posting.net_effect), 0)),
+          net_effect: fromMoneyUnits(summary.postings.reduce((total, posting) => total + toMoneyUnits(posting.net_effect), 0)),
           account_name: accountNames.length === 1 ? (accountNames[0] ?? null) : null,
         },
       ];

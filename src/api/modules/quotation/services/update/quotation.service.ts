@@ -2,6 +2,8 @@ import { createDeliveryExit } from "../../../inventory/services/integrations/del
 import { QueryTypes, Transaction } from "sequelize";
 import { DataBase } from "../../../../../database";
 import { nowUtc } from "../../../../../utils/dateUtils";
+import { solesText } from "../../../../../utils/numbers";
+import { getCompanyMoneyScale } from "../../../../../core/money/company_money_scale";
 import {
   computeQuotationTotal,
   QUOTATION_STATUS_LABEL,
@@ -178,11 +180,13 @@ const updateQuotationById = async ({
       });
       if (!current) throw new Error("La cotización no existe");
       const igvRate = await getIgvRate(current.company_id);
-      const total = computeQuotationTotal(Number(current.subtotal), quotation.includes_igv, igvRate);
+      // Decimales de la empresa (02-dic, "Montos con 4 decimales").
+      const scale = await getCompanyMoneyScale(current.company_id, transaction);
+      const total = computeQuotationTotal(Number(current.subtotal), quotation.includes_igv, igvRate, scale);
       const totalPaid = Number(current.total_paid);
       if (totalPaid > total) {
         throw new TotalBelowPaidError(
-          `No se puede quitar el IGV: el cliente ya pagó S/ ${totalPaid.toFixed(2)} y el nuevo total sería S/ ${total.toFixed(2)}. Corrige los pagos primero.`
+          `No se puede quitar el IGV: el cliente ya pagó ${solesText(totalPaid, scale)} y el nuevo total sería ${solesText(total, scale)}. Corrige los pagos primero.`
         );
       }
       updateData.total = total;

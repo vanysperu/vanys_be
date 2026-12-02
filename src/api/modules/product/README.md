@@ -122,7 +122,7 @@ ver [`public_product`](../public_product/README.md) (subida masiva por API key).
   `updated_at`; cualquier otro valor ordena por fecha de creación.
 
 ## Campos especiales
-- Precios `DECIMAL(10,2)` opcionales; `requires_customization` BOOLEAN
+- Precios `DECIMAL(12,4)` opcionales (desde el 02-dic), redondeados a los decimales de la empresa (4 con "Montos con 4 decimales", 02-dic); `requires_customization` BOOLEAN
   (default `false`).
 - `min_order_quantity` INT UNSIGNED, `NULL` = sin mínimo (migración
   `20261109150000-add-min-order-quantity-to-product.js`).

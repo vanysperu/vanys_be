@@ -161,8 +161,9 @@ existente y se aplica solo la diferencia.
   aceptarla; una Rechazada, Vencida o Cancelada ya no admite nada de eso.
 
 ### Dinero
-- Los importes se **redondean a 2 decimales en el service** (`roundMoney`),
-  que es la precisión real de las columnas `DECIMAL(10,2)`, con **medio
+- Los importes se **redondean a los decimales de la empresa en el service**
+  (`roundMoney(x, scale)`: 2, o 4 con "Montos con 4 decimales", 02-dic; columnas
+  `DECIMAL(12,4)`), con **medio
   céntimo hacia arriba** (como SUNAT): subtotal 374.25 → IGV 67.37 → total
   441.62. Antes el ruido binario de JavaScript (441.61499999999995) lo dejaba
   en 441.61. El precio unitario se redondea *antes* de multiplicar para que
@@ -171,7 +172,7 @@ existente y se aplica solo la diferencia.
 - Cálculo completo de una cotización (el mismo en el backend, el formulario
   de "Nueva cotización", el detalle y el PDF):
   1. Precio por unidad = precio del producto + precio de la técnica, en la
-     misma escala, redondeado a 2 decimales.
+     misma escala, redondeado a los decimales de la empresa.
   2. Subtotal de la línea = precio por unidad × cantidad.
   3. Subtotal = suma de las líneas.
   4. IGV = subtotal × tasa, redondeado **una vez** sobre toda la cotización

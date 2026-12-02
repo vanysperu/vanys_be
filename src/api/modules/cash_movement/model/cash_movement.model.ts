@@ -50,7 +50,7 @@ export function CashMovementFactory(sequelize: Sequelize): CashMovementStatic {
       business_unit_id: { type: DataTypes.BIGINT, allowNull: true },
       direction: { type: DataTypes.ENUM("income", "expense"), allowNull: false },
       category: { type: DataTypes.STRING(50), allowNull: false },
-      amount: { type: DataTypes.DECIMAL(10, 2), allowNull: false },
+      amount: { type: DataTypes.DECIMAL(12, 4), allowNull: false },
       description: { type: DataTypes.STRING(500), allowNull: true },
       occurred_at: { type: DataTypes.DATEONLY, allowNull: false },
       quotation_id: { type: DataTypes.BIGINT, allowNull: true },

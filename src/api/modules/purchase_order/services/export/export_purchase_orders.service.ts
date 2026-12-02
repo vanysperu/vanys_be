@@ -1,6 +1,6 @@
 import { assertExportSize, EXPORT_MAX_ROWS } from "../../../../../core/excel/excel_export";
 import { ExcelSheet } from "../../../../../core/excel/excel_export.types";
-import { excelDateTimeParts, excelMoney, quotationCodeOf } from "../../../../../core/excel/excel_format";
+import { excelDateTimeParts, excelMoney, quotationCodeOf, excelMoneyDecimalsFor } from "../../../../../core/excel/excel_format";
 import { getPurchaseOrdersList, PurchaseOrderListFilter, PurchaseOrderWithItems } from "../find/purchase_order.service";
 
 const ORDER_STATUS_LABEL: Record<string, string> = { pending: "Pendiente", purchased: "Comprada" };
@@ -22,6 +22,8 @@ const personName = (person: OrderRelations["assignee"]): string =>
 export async function exportPurchaseOrdersService(
   filters: Omit<PurchaseOrderListFilter, "page" | "limit" | "orderBy" | "orderDir">
 ): Promise<ExcelSheet> {
+  // Decimales del dinero de la empresa del reporte (02-dic, "Montos con 4 decimales").
+  const moneyDecimals = await excelMoneyDecimalsFor(filters.companyId);
   const result = await getPurchaseOrdersList({ ...filters, page: 1, limit: EXPORT_MAX_ROWS, orderBy: "created_at", orderDir: "desc" });
   assertExportSize(result.meta.total);
 
@@ -54,6 +56,7 @@ export async function exportPurchaseOrdersService(
 
   return {
     name: "Órdenes de compra",
+    moneyDecimals,
     columns: [
       { header: "Orden", width: 10 },
       { header: "Fecha", width: 12 },

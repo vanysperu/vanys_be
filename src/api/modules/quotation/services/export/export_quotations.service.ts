@@ -1,6 +1,6 @@
 import { assertExportSize, EXPORT_MAX_ROWS } from "../../../../../core/excel/excel_export";
 import { ExcelSheet } from "../../../../../core/excel/excel_export.types";
-import { excelDate, excelDateTimeParts, excelMoney, quotationCodeOf } from "../../../../../core/excel/excel_format";
+import { excelDate, excelDateTimeParts, excelMoney, quotationCodeOf, excelMoneyDecimalsFor } from "../../../../../core/excel/excel_format";
 import { QUOTATION_STATUS_LABEL, QuotationAttributes } from "../../model/quotation.model";
 import { getQuotationsList } from "../find/quotation.service";
 
@@ -13,6 +13,8 @@ interface QuotationRow extends QuotationAttributes {
 // Reporte de cotizaciones en Excel (pedido del usuario, 21-nov): las mismas
 // filas que el listado con sus filtros, sin paginar (hasta EXPORT_MAX_ROWS).
 export async function exportQuotationsService(filters: QuotationListFilters): Promise<ExcelSheet> {
+  // Decimales del dinero de la empresa del reporte (02-dic, "Montos con 4 decimales").
+  const moneyDecimals = await excelMoneyDecimalsFor(filters.companyId);
   const result = await getQuotationsList({ ...filters, page: 1, limit: EXPORT_MAX_ROWS, orderBy: "created_at", orderDir: "desc" });
   assertExportSize(result.meta.total);
 
@@ -40,6 +42,7 @@ export async function exportQuotationsService(filters: QuotationListFilters): Pr
 
   return {
     name: "Cotizaciones",
+    moneyDecimals,
     columns: [
       { header: "Cotización", width: 12 },
       { header: "Fecha", width: 12 },

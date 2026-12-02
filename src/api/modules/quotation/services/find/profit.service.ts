@@ -3,6 +3,7 @@ import { DataBase } from "../../../../../database";
 import { AppError } from "../../../../../core/errors/AppError";
 import { roundMoney } from "../../../../../utils/numbers";
 import { getIgvRate } from "../shared/tax_config";
+import { getCompanyMoneyScale } from "../../../../../core/money/company_money_scale";
 import { QuotationProfit } from "../../types/profit.types";
 
 interface ProfitRow {
@@ -47,23 +48,27 @@ export async function getQuotationProfitService(quotationId: number): Promise<Qu
   )) as ProfitRow[];
   if (!row) throw new AppError(404, "La cotización no existe");
 
+  // Decimales de la empresa (02-dic, "Montos con 4 decimales").
+  const scale = await getCompanyMoneyScale(row.company_id);
+  const round = (value: number): number => roundMoney(value, scale);
+
   const total = Number(row.total);
   const subtotal = Number(row.subtotal);
   const includesIgv = Boolean(row.includes_igv);
-  const igvTotal = roundMoney(total - subtotal);
-  const payments = roundMoney(Number(row.payments));
-  const igvInPayments = total > 0 ? roundMoney((payments * igvTotal) / total) : 0;
-  const expenses = roundMoney(Number(row.expenses));
-  const purchases = roundMoney(Number(row.purchases));
-  const purchasesWithInvoice = roundMoney(Number(row.purchases_with_invoice));
+  const igvTotal = round(total - subtotal);
+  const payments = round(Number(row.payments));
+  const igvInPayments = total > 0 ? round((payments * igvTotal) / total) : 0;
+  const expenses = round(Number(row.expenses));
+  const purchases = round(Number(row.purchases));
+  const purchasesWithInvoice = round(Number(row.purchases_with_invoice));
   // El IGV de una compra con factura se recupera (crédito fiscal) aunque la
   // cotización no lleve IGV: la tasa es la vigente de la empresa.
   const companyRate = await getIgvRate(Number(row.company_id));
-  const igvCredit = roundMoney(companyRate > 0 ? (purchasesWithInvoice * companyRate) / (1 + companyRate) : 0);
+  const igvCredit = round(companyRate > 0 ? (purchasesWithInvoice * companyRate) / (1 + companyRate) : 0);
   const costs = expenses + purchases - igvCredit;
-  const netBase = roundMoney(payments - igvInPayments);
-  const netProfit = roundMoney(netBase - costs);
-  const projectedProfit = roundMoney(subtotal - costs);
+  const netBase = round(payments - igvInPayments);
+  const netProfit = round(netBase - costs);
+  const projectedProfit = round(subtotal - costs);
 
   return {
     quotation_id: quotationId,
@@ -73,7 +78,7 @@ export async function getQuotationProfitService(quotationId: number): Promise<Qu
     igv_rate: includesIgv ? companyRate : null,
     payments_received: payments,
     igv_in_payments: igvInPayments,
-    pending: roundMoney(Math.max(total - payments, 0)),
+    pending: round(Math.max(total - payments, 0)),
     expenses,
     purchases,
     purchases_with_invoice: purchasesWithInvoice,

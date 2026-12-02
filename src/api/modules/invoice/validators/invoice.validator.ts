@@ -1,4 +1,5 @@
 import { body, param, query } from "express-validator";
+import { MAX_MONEY_AMOUNT, moneyDecimalsValidator } from "../../../../core/validators/money.validator";
 
 export const invoiceIdValidator = [param("id").isInt({ gt: 0 }).withMessage("La factura no es válida").toInt()];
 
@@ -43,7 +44,13 @@ const invoiceDetailsRules = [
     .withMessage("Escribe la serie y el número así: F001-123"),
   body("issue_date").optional({ values: "falsy" }).isISO8601({ strict: true }).withMessage("La fecha de emisión no es válida"),
   body("currency").optional({ values: "falsy" }).isIn(["PEN", "USD"]).withMessage("La moneda debe ser PEN o USD"),
-  body("total").optional({ values: "falsy" }).isFloat({ gt: 0, max: 99999999.99 }).withMessage("El total debe ser mayor a 0").toFloat(),
+  body("total")
+    .optional({ values: "falsy" })
+    .isFloat({ gt: 0, max: MAX_MONEY_AMOUNT })
+    .withMessage("El total debe ser mayor a 0")
+    .bail()
+    .custom(moneyDecimalsValidator("El total"))
+    .toFloat(),
   body("allow_duplicate").optional().isIn([true, false, "true", "false"]).withMessage("allow_duplicate debe ser verdadero o falso"),
 ];
 

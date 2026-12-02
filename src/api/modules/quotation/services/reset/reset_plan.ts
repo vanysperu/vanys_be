@@ -1,7 +1,7 @@
 import { QueryTypes, Transaction } from "sequelize";
 import { DataBase } from "../../../../../database";
 import { AppError } from "../../../../../core/errors/AppError";
-import { fromCents, toCents } from "../../../../../core/utils/money";
+import { fromMoneyUnits, toMoneyUnits } from "../../../../../core/utils/money";
 import { formatPeriodEs, periodOf } from "../../../../../utils/dateUtils";
 import { isClosedDate, loadPeriodMap } from "../../../cash_closing/services/shared/period_state.service";
 import { QuotationResetSummary, ResetMoneyLine } from "../../types/reset.types";
@@ -79,7 +79,7 @@ const isLive = (row: { is_deleted: number | boolean }): boolean => !row.is_delet
 
 const moneyLine = (amounts: readonly (number | string)[]): ResetMoneyLine => ({
   count: amounts.length,
-  total: fromCents(amounts.reduce<number>((sum, amount) => sum + toCents(amount), 0)),
+  total: fromMoneyUnits(amounts.reduce<number>((sum, amount) => sum + toMoneyUnits(amount), 0)),
 });
 
 // Facturas emitidas de la cotización y facturas de compra que tocan sus compras
@@ -183,7 +183,7 @@ export async function loadResetPlan(quotationId: number, transaction?: Transacti
     id,
     removedCents: allocations
       .filter((row) => Number(row.payment_id) === id)
-      .reduce((sum, row) => sum + toCents(row.amount), 0),
+      .reduce((sum, row) => sum + toMoneyUnits(row.amount), 0),
     deletesPayment: !sharedPaymentIds.has(id),
   }));
 
@@ -245,7 +245,7 @@ export async function loadResetPlan(quotationId: number, transaction?: Transacti
     debts: moneyLine(debts.filter((row) => row.status !== "cancelled").map((row) => row.amount)),
     reimbursements: {
       count: new Set(liveAllocations.map((row) => Number(row.payment_id))).size,
-      total: fromCents(liveAllocations.reduce((sum, row) => sum + toCents(row.amount), 0)),
+      total: fromMoneyUnits(liveAllocations.reduce((sum, row) => sum + toMoneyUnits(row.amount), 0)),
     },
     cash_movements: moneyLine(cashMovements.filter(isLive).map((row) => row.amount)),
     invoices_deleted: issuedInvoiceIds.length + purchaseInvoiceIds.length - keptCount,

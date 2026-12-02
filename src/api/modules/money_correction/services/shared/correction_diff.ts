@@ -1,5 +1,5 @@
 import { AppError } from "../../../../../core/errors/AppError";
-import { fromCents, toCents } from "../../../../../core/utils/money";
+import { fromMoneyUnits, toMoneyUnits } from "../../../../../core/utils/money";
 
 // Utilidades genéricas para comparar "antes/después" de una corrección sin
 // falsos cambios (10 vs "10.00", "" vs null, Date vs "YYYY-MM-DD"). Cada
@@ -23,7 +23,7 @@ export const toNullableText = (value: string | null | undefined): string | null 
 };
 
 // Monto normalizado a 2 decimales exactos (vía céntimos enteros).
-export const toMoneyValue = (value: number | string): number => fromCents(toCents(value));
+export const toMoneyValue = (value: number | string): number => fromMoneyUnits(toMoneyUnits(value));
 
 // Foto pedida: la actual pisada SOLO por lo que vino definido (`undefined` =
 // el campo se queda como está; `null` = se limpia). Los valores de

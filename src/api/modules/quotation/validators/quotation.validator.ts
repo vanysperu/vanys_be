@@ -1,5 +1,5 @@
 import { body, param, query } from "express-validator";
-import { moneyAmountRule, moneyDateRule } from "../../../../core/validators/money.validator";
+import { moneyAmountRule, moneyDateRule, moneyDecimalsValidator } from "../../../../core/validators/money.validator";
 import {
   correctionHistoryValidator,
   correctionIdParamRule,
@@ -43,16 +43,20 @@ const quotationItemsRules = [
     .withMessage("El modo de precio del item no es válido"),
   body("items.*.custom_price")
     .optional({ values: "null" })
-    .isFloat({ min: 0, max: 99999999.99 })
-    .withMessage("El precio personalizado debe ser un número positivo"),
+    .isFloat({ min: 0, max: 99999999.9999 })
+    .withMessage("El precio personalizado debe ser un número positivo")
+    .bail()
+    .custom(moneyDecimalsValidator("El precio personalizado")),
   // Extra de la técnica cuando pricing_mode="custom" (pedido explícito del
   // usuario: "cuando se le da personalizado debe darte para colocar el
   // precio del producto y de la técnica") — opcional, si no se manda cae a
   // technique.price_unit (ver quotation.service.ts -> resolveTechniqueTierExtra).
   body("items.*.custom_technique_price")
     .optional({ values: "null" })
-    .isFloat({ min: 0, max: 99999999.99 })
-    .withMessage("El precio personalizado de la técnica debe ser un número positivo"),
+    .isFloat({ min: 0, max: 99999999.9999 })
+    .withMessage("El precio personalizado de la técnica debe ser un número positivo")
+    .bail()
+    .custom(moneyDecimalsValidator("El precio personalizado de la técnica")),
   // Descuento opcional por producto (21-nov): "percent" (0 < % < 100) o
   // "final_price" (precio unitario final). Que el precio final sea menor al
   // de lista lo valida el service (necesita el precio).
@@ -63,8 +67,10 @@ const quotationItemsRules = [
   // 0 vale solo para "queda en S/ 0.00" (gratis); el % tiene que ser mayor a 0.
   body("items.*.discount_value")
     .optional({ values: "null" })
-    .isFloat({ min: 0, max: 99999999.99 })
-    .withMessage("El descuento debe ser un número de 0 o más"),
+    .isFloat({ min: 0, max: 99999999.9999 })
+    .withMessage("El descuento debe ser un número de 0 o más")
+    .bail()
+    .custom(moneyDecimalsValidator("El descuento")),
   body("items").custom((items: Array<{ discount_type?: string | null; discount_value?: number | null }>) => {
     const missingValue = items.find((item) => item.discount_type && item.discount_value == null);
     if (missingValue) throw new Error("Indica el valor del descuento");

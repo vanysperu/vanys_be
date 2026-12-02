@@ -34,7 +34,7 @@ export function QuotationPaymentFactory(sequelize: Sequelize): QuotationPaymentS
     {
       id: { type: DataTypes.BIGINT, allowNull: false, primaryKey: true, autoIncrement: true },
       quotation_id: { type: DataTypes.BIGINT, allowNull: false },
-      amount: { type: DataTypes.DECIMAL(10, 2), allowNull: false },
+      amount: { type: DataTypes.DECIMAL(12, 4), allowNull: false },
       method: { type: DataTypes.STRING(50), allowNull: true },
       paid_at: { type: DataTypes.DATEONLY, allowNull: false },
       notes: { type: DataTypes.TEXT, allowNull: true },

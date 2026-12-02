@@ -3,7 +3,7 @@ import { DataBase } from "../../../../../database";
 import { AppError } from "../../../../../core/errors/AppError";
 import { beginCashChange } from "../../../../../core/money/cashPeriod";
 import { WriteScope } from "../../../../../core/rbac/writeScope";
-import { formatSoles, toCents } from "../../../../../core/utils/money";
+import { formatSoles, toMoneyUnits } from "../../../../../core/utils/money";
 import { nowUtc, toDateOnlyString } from "../../../../../utils/dateUtils";
 import {
   assertPaymentWithinBalance,
@@ -28,6 +28,7 @@ import {
 } from "../../../money_correction/services/shared/correction_diff";
 import { assertPaymentInWriteScope } from "../shared/payment_scope";
 import { cashChangeNote } from "../../../cash_movement/services/update/cash_change_note";
+import { assertMoneyScale, getCompanyMoneyScale } from "../../../../../core/money/company_money_scale";
 
 export interface UpdatePaymentInput {
   amount: number;
@@ -158,6 +159,8 @@ const updatePaymentById = async ({
           transaction,
         });
 
+    // Decimales de la empresa (02-dic, "Montos con 4 decimales").
+    assertMoneyScale(await getCompanyMoneyScale(quotation.company_id, transaction), [{ value: input.amount, label: "El monto" }]);
     const next = applyRequested(previous, {
       amount: toMoneyValue(input.amount),
       method: input.method,
@@ -171,7 +174,7 @@ const updatePaymentById = async ({
 
     // Subir el monto tiene que respetar el saldo (y que la cotización siga
     // activa); bajarlo siempre se permite, solo se exige cotización activa.
-    if (toCents(next.amount) > toCents(previous.amount)) {
+    if (toMoneyUnits(next.amount) > toMoneyUnits(previous.amount)) {
       await assertPaymentWithinBalance({
         quotationId: payment.quotation_id,
         amount: next.amount,

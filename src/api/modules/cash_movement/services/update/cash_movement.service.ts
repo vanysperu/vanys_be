@@ -21,6 +21,7 @@ import {
   toNullableText,
 } from "../../../money_correction/services/shared/correction_diff";
 import { cashChangeNote } from "./cash_change_note";
+import { assertMoneyScale, getCompanyMoneyScale } from "../../../../../core/money/company_money_scale";
 
 // Campos de un movimiento manual que se pueden corregir. `direction` NO está a
 // propósito: un ingreso que en realidad era un egreso es otro movimiento
@@ -142,6 +143,10 @@ const validateChanges = async (
   companyId: number,
   transaction: Transaction
 ) => {
+  // Decimales de la empresa del movimiento (02-dic, "Montos con 4 decimales").
+  if (changed.includes("amount")) {
+    assertMoneyScale(await getCompanyMoneyScale(companyId, transaction), [{ value: next.amount, label: "El monto" }]);
+  }
   if (changed.includes("category")) await assertCategoryAvailable(next.category, companyId, transaction);
   if (changed.includes("payment_account_id") && next.payment_account_id !== null) {
     await resolvePaymentAccountId({ accountId: next.payment_account_id, companyId, required: false, transaction });

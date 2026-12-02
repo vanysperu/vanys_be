@@ -1,7 +1,7 @@
 import { Transaction } from "sequelize";
 import { DataBase } from "../../../../../database";
 import { AppError } from "../../../../../core/errors/AppError";
-import { formatSoles, toCents } from "../../../../../core/utils/money";
+import { formatSoles, toMoneyUnits } from "../../../../../core/utils/money";
 import { nowUtc, toDateOnlyString } from "../../../../../utils/dateUtils";
 import { isOutOfWriteScope, WriteScope } from "../../../../../core/rbac/writeScope";
 import { assertCashPeriodOpen } from "../../../../../core/money/cashPeriod";
@@ -22,6 +22,7 @@ import {
 import { EmployeeDebtAttributes, EmployeeDebtModel } from "../../model/employee_debt.model";
 import { recalculateDebtsState } from "../shared/debt_state.service";
 import { assertExpenseCategory } from "../shared/expense_category.service";
+import { assertMoneyScale, getCompanyMoneyScale } from "../../../../../core/money/company_money_scale";
 
 // Campos corregibles de una deuda MANUAL. El origen, la empresa y lo
 // repuesto no se corrigen nunca (lo repuesto se corrige desde la reposición).
@@ -97,7 +98,7 @@ const debtChangesOf = (next: ManualDebtSnapshot, changed: readonly CorrectableMa
 // Nuevo trabajador: solo mientras no se le haya repuesto nada (si no, lo ya
 // devuelto quedaría a nombre de otra persona), activo y de la misma empresa.
 const assertNewCreditor = async (debt: EmployeeDebtModel, userId: number, transaction: Transaction) => {
-  if (toCents(debt.paid_amount) > 0) {
+  if (toMoneyUnits(debt.paid_amount) > 0) {
     throw new AppError(
       409,
       `Ya se le repuso ${formatSoles(debt.paid_amount)} de esta deuda: no se puede cambiar el trabajador. Anula primero esa reposición.`,
@@ -140,7 +141,7 @@ const validateChanges = async (
   scope: WriteScope,
   transaction: Transaction
 ) => {
-  if (changed.includes("amount") && toCents(Number(next.amount)) < toCents(debt.paid_amount)) {
+  if (changed.includes("amount") && toMoneyUnits(Number(next.amount)) < toMoneyUnits(debt.paid_amount)) {
     throw new AppError(
       409,
       `Ya se le repuso ${formatSoles(debt.paid_amount)} de esta deuda; el monto no puede quedar por debajo. Corrige o anula primero la reposición.`,
@@ -240,6 +241,8 @@ const correctManualEmployeeDebt = async ({
       throw new AppError(409, "Esta deuda está anulada: registra una nueva", undefined, "DEBT_CANCELLED");
     }
 
+    // Decimales de la empresa (02-dic, "Montos con 4 decimales").
+    assertMoneyScale(await getCompanyMoneyScale(debt.company_id, transaction), [{ value: input.amount, label: "El monto" }]);
     const previous = snapshotOf(debt);
     const next = applyRequested(previous, requestedOf(input));
     const changed = changedFieldsBetween(CORRECTABLE_MANUAL_DEBT_FIELDS, previous, next);

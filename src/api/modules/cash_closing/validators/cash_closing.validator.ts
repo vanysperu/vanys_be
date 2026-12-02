@@ -1,12 +1,13 @@
 import { body, param, query } from "express-validator";
 import { PERIOD_PATTERN } from "../../../../utils/dateUtils";
+import { moneyDecimalsValidator } from "../../../../core/validators/money.validator";
 
 // Solo FORMA de los datos: las reglas del cierre (orden de los meses, mes
 // terminado, motivo de reapertura con su código INVALID_REASON, etc.) las
 // resuelve el service con el libro bloqueado.
 
-// Tope de DECIMAL(14, 2) (saldo inicial; puede ser negativo).
-const MAX_OPENING_AMOUNT = 999999999999.99;
+// Tope de DECIMAL(16, 4) (saldo inicial; puede ser negativo). Antes DECIMAL(14, 2).
+const MAX_OPENING_AMOUNT = 999999999999.9999;
 const MAX_OPENING_ACCOUNTS = 100;
 
 const periodParamRule = param("period")
@@ -30,8 +31,6 @@ const notesRule = body("notes")
   .bail()
   .isLength({ max: 500 })
   .withMessage("Máximo 500 caracteres");
-
-const hasAtMostTwoDecimals = (value: unknown): boolean => /^-?\d+(\.\d{1,2})?$/.test(String(value).trim());
 
 export const cashClosingCompanyValidator = [companyIdQueryRule];
 
@@ -78,10 +77,8 @@ export const cashOpeningSetValidator = [
     .isFloat({ min: -MAX_OPENING_AMOUNT, max: MAX_OPENING_AMOUNT })
     .withMessage("El saldo inicial debe ser un número")
     .bail()
-    .custom((value: unknown) => {
-      if (!hasAtMostTwoDecimals(value)) throw new Error("El monto admite como máximo 2 decimales");
-      return true;
-    }),
+    // Decimales de la empresa de quien escribe (02-dic, "Montos con 4 decimales").
+    .custom(moneyDecimalsValidator("El monto")),
   notesRule,
 ];
 

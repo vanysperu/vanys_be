@@ -2,6 +2,7 @@ import path from "path";
 import { Font, Image, Text, View } from "@react-pdf/renderer";
 import { createElement, ReactElement } from "react";
 import { ASSETS_DIR } from "../../config/paths";
+import { DEFAULT_MONEY_SCALE, MoneyScale, solesText } from "../../utils/numbers";
 
 // Piezas comunes de los PDF del sistema (cotización y orden de compra,
 // 21-nov): fuentes, formato de dinero, estilos base y el encabezado con el
@@ -30,7 +31,8 @@ export const registerPdfFonts = (): void => {
   fontsRegistered = true;
 };
 
-export const pdfMoney = (value: number): string => `S/ ${Number(value).toFixed(2)}`;
+// "S/ 1234.50", o con 4 decimales si la empresa tiene "Montos con 4 decimales" (02-dic).
+export const pdfMoney = (value: number, scale: MoneyScale = DEFAULT_MONEY_SCALE): string => solesText(value, scale);
 
 // Estilos base (valores planos: cada PDF los mezcla con los suyos en su
 // propio StyleSheet.create).

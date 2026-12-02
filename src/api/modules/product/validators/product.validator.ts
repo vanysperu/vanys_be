@@ -1,5 +1,6 @@
 import { body, param } from "express-validator";
 import { DataBase } from "../../../../database";
+import { moneyPriceRule } from "../../../../core/validators/money.validator";
 import { productCatalogRules } from "./product_catalog.rules";
 
 // SKU: código alfanumérico (con guion/guion bajo) — no es un nombre propio,
@@ -47,10 +48,10 @@ export const createProductValidator = [
     .bail()
     .matches(SKU_REGEX)
     .withMessage("El SKU solo puede tener letras, números, guiones y guion bajo"),
-  body("price_unit").optional({ values: "null" }).isFloat({ min: 0, max: 99999999.99 }).withMessage("El precio por unidad debe ser un número positivo"),
-  body("price_hundred").optional({ values: "null" }).isFloat({ min: 0, max: 99999999.99 }).withMessage("El precio por ciento debe ser un número positivo"),
-  body("price_half_thousand").optional({ values: "null" }).isFloat({ min: 0, max: 99999999.99 }).withMessage("El precio por medio millar debe ser un número positivo"),
-  body("price_thousand").optional({ values: "null" }).isFloat({ min: 0, max: 99999999.99 }).withMessage("El precio por millar debe ser un número positivo"),
+  moneyPriceRule("price_unit", "El precio por unidad debe ser un número positivo", "El precio por unidad"),
+  moneyPriceRule("price_hundred", "El precio por ciento debe ser un número positivo", "El precio por ciento"),
+  moneyPriceRule("price_half_thousand", "El precio por medio millar debe ser un número positivo", "El precio por medio millar"),
+  moneyPriceRule("price_thousand", "El precio por millar debe ser un número positivo", "El precio por millar"),
   body("requires_customization").optional().isBoolean().withMessage("\"Requiere personalización\" debe ser verdadero o falso"),
   body("tracks_stock").optional().isBoolean().withMessage("\"Maneja stock\" debe ser verdadero o falso").toBoolean(),
   body("is_perishable").optional().isBoolean().withMessage("\"Perecible\" debe ser verdadero o falso").toBoolean(),
@@ -86,10 +87,10 @@ export const updateProductValidator = [
     .bail()
     .matches(SKU_REGEX)
     .withMessage("El SKU solo puede tener letras, números, guiones y guion bajo"),
-  body("price_unit").optional({ values: "null" }).isFloat({ min: 0, max: 99999999.99 }),
-  body("price_hundred").optional({ values: "null" }).isFloat({ min: 0, max: 99999999.99 }),
-  body("price_half_thousand").optional({ values: "null" }).isFloat({ min: 0, max: 99999999.99 }),
-  body("price_thousand").optional({ values: "null" }).isFloat({ min: 0, max: 99999999.99 }),
+  moneyPriceRule("price_unit", "El precio por unidad debe ser un número positivo", "El precio por unidad"),
+  moneyPriceRule("price_hundred", "El precio por ciento debe ser un número positivo", "El precio por ciento"),
+  moneyPriceRule("price_half_thousand", "El precio por medio millar debe ser un número positivo", "El precio por medio millar"),
+  moneyPriceRule("price_thousand", "El precio por millar debe ser un número positivo", "El precio por millar"),
   body("requires_customization").optional().isBoolean().withMessage("\"Requiere personalización\" debe ser verdadero o falso"),
   body("tracks_stock").optional().isBoolean().withMessage("\"Maneja stock\" debe ser verdadero o falso").toBoolean(),
   body("is_perishable").optional().isBoolean().withMessage("\"Perecible\" debe ser verdadero o falso").toBoolean(),

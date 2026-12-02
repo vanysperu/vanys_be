@@ -1,7 +1,7 @@
 import { Transaction, UniqueConstraintError } from "sequelize";
 import { DataBase } from "../../../../../database";
 import { AppError } from "../../../../../core/errors/AppError";
-import { fromCents, toCents } from "../../../../../core/utils/money";
+import { fromMoneyUnits, toMoneyUnits } from "../../../../../core/utils/money";
 import {
   addDaysToDateOnly,
   formatPeriodEs,
@@ -28,6 +28,7 @@ import {
 } from "../find/opening.service";
 import { CASH_CLOSING_CODES } from "../find/period_rules.service";
 import { insertPeriodEvent, logCashClosing } from "./period_writes";
+import { assertMoneyScale, getCompanyMoneyScale } from "../../../../../core/money/company_money_scale";
 
 // Antes de esto, un mes de inicio es casi seguro un error de tipeo.
 const MIN_START_PERIOD = "2000-01";
@@ -46,8 +47,8 @@ const openingSnapshotOf = (
       account_key: row.accountKey,
       payment_account_id: row.paymentAccountId,
       account_name: row.name,
-      amount: fromCents(row.cents),
-      history_amount: row.historyCents === null ? null : fromCents(row.historyCents),
+      amount: fromMoneyUnits(row.cents),
+      history_amount: row.historyCents === null ? null : fromMoneyUnits(row.historyCents),
     })),
 });
 
@@ -176,13 +177,19 @@ export async function setCashOpening({
       // Incluye las transferencias entre cuentas (mismo cálculo que los saldos).
       const historyCentsOf = (key: number): number => flowNetCents(history.get(key));
 
+      // Decimales de la empresa (02-dic, "Montos con 4 decimales").
+      assertMoneyScale(
+        await getCompanyMoneyScale(companyId, transaction),
+        openings.map((row) => ({ value: row.amount, label: "El saldo inicial" }))
+      );
+
       // Lo enviado + lo que ya estaba (para refrescar su pista si cambió el
       // mes de inicio). Una sentencia: INSERT … ON DUPLICATE KEY UPDATE sobre
       // UNIQUE(cash_ledger_id, account_key).
       const requested = new Map(
         openings.map((row) => {
           const paymentAccountId = row.payment_account_id === null ? null : Number(row.payment_account_id);
-          return [accountKeyOf(paymentAccountId), { paymentAccountId, amountCents: toCents(row.amount) }];
+          return [accountKeyOf(paymentAccountId), { paymentAccountId, amountCents: toMoneyUnits(row.amount) }];
         })
       );
       const keys = new Set([...requested.keys(), ...(previous ? previous.keys() : [])]);
@@ -197,8 +204,8 @@ export async function setCashOpening({
           account_key: key,
           payment_account_id: paymentAccountId,
           account_name: name.slice(0, 150),
-          amount: fromCents(amountCents),
-          history_amount: fromCents(historyCentsOf(key)),
+          amount: fromMoneyUnits(amountCents),
+          history_amount: fromMoneyUnits(historyCentsOf(key)),
           created_by: actorId,
           created_at: now,
           updated_by: actorId,

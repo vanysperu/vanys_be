@@ -38,7 +38,7 @@ inmutables; la reapertura cumple ese papel y queda auditada.
 
 ### Bodies
 - `PUT /opening`: `{ company_id?, start_period, openings: [{ payment_account_id: number|null, amount }], notes? }`
-  (montos con signo, 2 decimales; cada cuenta una vez; las cuentas no enviadas
+  (montos con signo, con los decimales de la empresa (4 con "Montos con 4 decimales", 02-dic); cada cuenta una vez; las cuentas no enviadas
   conservan su valor; una cuenta sin fila = 0).
 - `PUT /close/:period`: `{ company_id?, notes? }`.
 - `PUT /reopen/:period`: `{ company_id?, reason }`.
@@ -113,7 +113,7 @@ close/reopen → `CashPeriodDetail`).
 - **Limitación**: Caja filtrada por **categoría** no incluye patas (no tienen categoría).
 
 ## Campos especiales
-- Montos DECIMAL(14,2) (pueden ser negativos en saldos). Fechas de evento:
+- Montos DECIMAL(16,4) desde el 02-dic, antes (14,2) (pueden ser negativos en saldos). Fechas de evento:
   `{ date, time }` de Lima.
 - `GET /:period/adjustments` agrega `posted_date` (fecha de la diferencia) a
   `CashPeriodAdjustmentItem`.

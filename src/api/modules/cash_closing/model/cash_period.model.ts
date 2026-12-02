@@ -39,7 +39,7 @@ export type CashPeriodStatic = typeof Model & {
   new (values?: object, options?: BuildOptions): CashPeriodModel;
 };
 
-const money = () => ({ type: DataTypes.DECIMAL(14, 2), allowNull: false, defaultValue: 0 });
+const money = () => ({ type: DataTypes.DECIMAL(16, 4), allowNull: false, defaultValue: 0 });
 
 export function CashPeriodFactory(sequelize: Sequelize): CashPeriodStatic {
   return <CashPeriodStatic>sequelize.define(

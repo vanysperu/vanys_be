@@ -1,6 +1,6 @@
 import { QueryTypes, Transaction } from "sequelize";
 import { DataBase } from "../../../../../database";
-import { toCents } from "../../../../../core/utils/money";
+import { toMoneyUnits } from "../../../../../core/utils/money";
 import { toDateOnlyString } from "../../../../../utils/dateUtils";
 import { MoneyCorrectionSource } from "../../../money_correction/types/money_correction.types";
 import { CashDirection, CashEffect } from "../../../cash_closing/types/cash_closing.types";
@@ -37,7 +37,7 @@ const toNullableNumber = (value: number | string | null): number | null => (valu
 const toEffect = (row: RawEffectRow): CashEffect => ({
   date: toDateOnlyString(row.date),
   direction: row.direction,
-  amountCents: toCents(row.amount),
+  amountCents: toMoneyUnits(row.amount),
   paymentAccountId: toNullableNumber(row.payment_account_id),
   businessUnitId: toNullableNumber(row.business_unit_id),
   quotationId: toNullableNumber(row.quotation_id),

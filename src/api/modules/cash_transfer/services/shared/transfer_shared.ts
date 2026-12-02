@@ -17,6 +17,7 @@ import {
 } from "../../../cash_closing/services/shared/period_state.service";
 import { CashTransferModel } from "../../model/cash_transfer.model";
 import { CashTransferItem } from "../../types/cash_transfer.types";
+import { formatSoles } from "../../../../../core/utils/money";
 
 // Mismo nombre de cuenta en las dos puntas: no es una transferencia.
 export const SAME_ACCOUNT_ERROR_CODE = "CASH_TRANSFER_SAME_ACCOUNT";
@@ -148,4 +149,4 @@ export type { TransferRow };
 
 // "S/ 1,234.50 de BCP a Efectivo" (texto del log).
 export const describeTransfer = (item: Pick<CashTransferItem, "amount" | "from_account_name" | "to_account_name">): string =>
-  `S/ ${item.amount.toFixed(2)} de ${item.from_account_name} a ${item.to_account_name}`;
+  `${formatSoles(item.amount)} de ${item.from_account_name} a ${item.to_account_name}`;

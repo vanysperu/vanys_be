@@ -49,7 +49,7 @@ export function PurchaseOrderItemPurchaseFactory(sequelize: Sequelize): Purchase
       purchase_order_item_id: { type: DataTypes.BIGINT, allowNull: false },
       quotation_expense_id: { type: DataTypes.BIGINT, allowNull: false },
       quantity: { type: DataTypes.INTEGER, allowNull: false },
-      amount: { type: DataTypes.DECIMAL(10, 2), allowNull: false },
+      amount: { type: DataTypes.DECIMAL(12, 4), allowNull: false },
       funding_source: { type: DataTypes.ENUM("company", "employee"), allowNull: false, defaultValue: "company" },
       paid_by_user_id: { type: DataTypes.BIGINT, allowNull: true },
       invoice_status: { type: DataTypes.ENUM("linked", "pending", "not_required"), allowNull: false, defaultValue: "not_required" },

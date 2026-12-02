@@ -6,6 +6,8 @@ import { createLogService } from "../../logs/services/create/log.services";
 import { LogAction } from "../../logs/model/log.model";
 import { CreateLoanInput, LoanDto } from "../types/loan.types";
 import { assertLoanDateOpen, computeInterest, loadLoanDto } from "./shared/loan_shared";
+import { formatSoles } from "../../../../core/utils/money";
+import { assertMoneyScale, getCompanyMoneyScale } from "../../../../core/money/company_money_scale";
 
 /**
  * Registra un préstamo (21-nov). Sale de Caja el día del préstamo por la
@@ -15,9 +17,13 @@ export async function createLoanService(input: CreateLoanInput): Promise<LoanDto
   if (input.dueDate && input.dueDate < input.loanedAt) {
     throw new AppError(400, "El vencimiento no puede ser antes de la fecha del préstamo", undefined, "LOAN_DUE_BEFORE_DATE");
   }
-  const principal = roundMoney(input.principal);
+  // Decimales de la empresa (02-dic, "Montos con 4 decimales"). La tasa es un
+  // porcentaje: siempre 2 decimales.
+  const scale = await getCompanyMoneyScale(input.companyId);
+  assertMoneyScale(scale, [{ value: input.principal, label: "El monto prestado" }]);
+  const principal = roundMoney(input.principal, scale);
   const interestRate = roundMoney(input.interestRate);
-  const interestAmount = computeInterest(principal, interestRate);
+  const interestAmount = computeInterest(principal, interestRate, scale);
 
   return DataBase.instance.sequelize.transaction(async (transaction) => {
     await assertLoanDateOpen(input.companyId, input.loanedAt, transaction);
@@ -33,7 +39,7 @@ export async function createLoanService(input: CreateLoanInput): Promise<LoanDto
         principal,
         interest_rate: interestRate,
         interest_amount: interestAmount,
-        total_due: roundMoney(principal + interestAmount),
+        total_due: roundMoney(principal + interestAmount, scale),
         loaned_at: input.loanedAt,
         due_date: input.dueDate,
         payment_account_id: input.paymentAccountId,
@@ -52,7 +58,7 @@ export async function createLoanService(input: CreateLoanInput): Promise<LoanDto
         user_id: input.actorId,
         action: LogAction.CREATE,
         module: "loan",
-        description: `Registró el préstamo #${created.id} a ${input.borrowerName}: S/ ${principal.toFixed(2)} al ${interestRate}%`,
+        description: `Registró el préstamo #${created.id} a ${input.borrowerName}: ${formatSoles(principal)} al ${interestRate}%`,
         company_id: input.companyId,
       },
       transaction

@@ -36,7 +36,7 @@ export type CashPeriodBalanceStatic = typeof Model & {
   new (values?: object, options?: BuildOptions): CashPeriodBalanceModel;
 };
 
-const money = () => ({ type: DataTypes.DECIMAL(14, 2), allowNull: false });
+const money = () => ({ type: DataTypes.DECIMAL(16, 4), allowNull: false });
 
 export function CashPeriodBalanceFactory(sequelize: Sequelize): CashPeriodBalanceStatic {
   return <CashPeriodBalanceStatic>sequelize.define(
@@ -51,7 +51,7 @@ export function CashPeriodBalanceFactory(sequelize: Sequelize): CashPeriodBalanc
       opening: money(),
       income: money(),
       expense: money(),
-      transfers: { type: DataTypes.DECIMAL(14, 2), allowNull: false, defaultValue: 0 },
+      transfers: { type: DataTypes.DECIMAL(16, 4), allowNull: false, defaultValue: 0 },
       adjustments: money(),
       closing: money(),
       created_by: { type: DataTypes.BIGINT, allowNull: false },

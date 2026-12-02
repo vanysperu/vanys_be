@@ -50,4 +50,4 @@ Filtros de `list`: `name`, `status` (`active`/`inactive`, CSV), `dateFrom`/
   cotizaciones viejas que la referencian se siguen viendo completas.
 
 ## Campos especiales
-- Los 4 precios son `DECIMAL(10,2)` opcionales.
+- Los 4 precios son `DECIMAL(12,4)` opcionales (desde el 02-dic), redondeados a los decimales de la empresa (4 con "Montos con 4 decimales", 02-dic).

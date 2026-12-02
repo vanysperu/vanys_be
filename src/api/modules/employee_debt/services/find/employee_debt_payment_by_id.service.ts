@@ -2,7 +2,7 @@ import { QueryTypes } from "sequelize";
 import { DataBase } from "../../../../../database";
 import { AppError } from "../../../../../core/errors/AppError";
 import { isOutOfWriteScope, WriteScope } from "../../../../../core/rbac/writeScope";
-import { fromCents, toCents } from "../../../../../core/utils/money";
+import { fromMoneyUnits, toMoneyUnits } from "../../../../../core/utils/money";
 import { toDateOnlyString } from "../../../../../utils/dateUtils";
 import { correctionsCountSql } from "../../../money_correction/services/shared/corrections_count";
 import { EmployeeDebtOrigin, EmployeeDebtStatus } from "../../model/employee_debt.model";
@@ -77,18 +77,18 @@ interface RawLineRow {
 const NOT_FOUND_MESSAGE = "La reposición no existe";
 
 const toLine = (row: RawLineRow): ReimbursementDebtLine => {
-  const amountCents = toCents(row.amount);
-  const paidCents = toCents(row.paid_amount);
+  const amountCents = toMoneyUnits(row.amount);
+  const paidCents = toMoneyUnits(row.paid_amount);
   return {
     employee_debt_id: Number(row.id),
     origin: row.origin,
     description: row.description ?? "—",
     incurred_at: toDateOnlyString(row.incurred_at),
-    debt_amount: fromCents(amountCents),
-    debt_paid_amount: fromCents(paidCents),
+    debt_amount: fromMoneyUnits(amountCents),
+    debt_paid_amount: fromMoneyUnits(paidCents),
     debt_status: row.status,
-    allocated_amount: fromCents(toCents(row.allocated_amount ?? 0)),
-    room_amount: row.status === "cancelled" ? 0 : fromCents(Math.max(amountCents - paidCents, 0)),
+    allocated_amount: fromMoneyUnits(toMoneyUnits(row.allocated_amount ?? 0)),
+    room_amount: row.status === "cancelled" ? 0 : fromMoneyUnits(Math.max(amountCents - paidCents, 0)),
   };
 };
 
@@ -142,7 +142,7 @@ const findEmployeeDebtPaymentById = async ({
     company_id: Number(payment.company_id),
     user_id: Number(payment.user_id),
     employee_name: payment.employee_name,
-    amount: fromCents(toCents(payment.amount)),
+    amount: fromMoneyUnits(toMoneyUnits(payment.amount)),
     paid_at: toDateOnlyString(payment.paid_at),
     payment_account_id: payment.payment_account_id === null ? null : Number(payment.payment_account_id),
     payment_account_name: payment.payment_account_name,

@@ -7,10 +7,13 @@ import { logQuotationEvent } from "../timeline/quotation_event.service";
 import { resolvePaymentAccountId } from "../../../variable_general/services/shared/payment_account.service";
 import { CASH_PAYMENT_METHOD } from "../../validators/quotation.validator";
 import { assertQuotationIsActive } from "../shared/active_quotation";
+import { formatSoles } from "../../../../../core/utils/money";
+import { assertMoneyScale, getCompanyMoneyScale } from "../../../../../core/money/company_money_scale";
+import { moneyUnit } from "../../../../../utils/numbers";
 
-// Tolerancia de un céntimo para absorber artefactos de redondeo decimal
-// (ver computeQuotationTotal) — nunca para disfrazar un sobre-pago real.
-const OVERPAY_TOLERANCE = 0.01;
+// Tolerancia de la unidad más chica de la empresa (S/ 0.01, o S/ 0.0001 con
+// "Montos con 4 decimales") para absorber artefactos de redondeo decimal (ver
+// computeQuotationTotal) — nunca para disfrazar un sobre-pago real.
 
 // Sobre-pago: 400 con código estable (PAYMENT_EXCEEDS_BALANCE) para que el
 // frontend lo distinga. Es un AppError: el errorHandler central lo responde
@@ -21,7 +24,7 @@ export class PaymentExceedsBalanceError extends AppError {
       400,
       // La pista final evita el "parche" de partir el pago en uno más chico +
       // un ingreso manual en Caja (pasó con la cotización #37, 19-nov).
-      `Con este monto la cotización queda sobre-pagada — el saldo pendiente es S/ ${remaining.toFixed(2)}. ` +
+      `Con este monto la cotización queda sobre-pagada — el saldo pendiente es ${formatSoles(remaining)}. ` +
         "Si un pago ya registrado está mal, corrígelo o anúlalo en la pestaña Pagos de la cotización.",
       undefined,
       "PAYMENT_EXCEEDS_BALANCE"
@@ -65,11 +68,16 @@ const assertPaymentWithinBalance = async ({
   const where: Record<string, unknown> = { quotation_id: quotationId, is_deleted: false };
   if (excludePaymentId) where.id = { [Op.ne]: excludePaymentId };
 
+  // Decimales de la empresa: el pago no puede tener más (el Super Administrador
+  // escribe con 4; acá se revisa la empresa de la cotización).
+  const scale = await getCompanyMoneyScale(quotation.company_id, transaction);
+  assertMoneyScale(scale, [{ value: amount, label: "El monto" }]);
+
   const existingTotal = Number((await DataBase.instance.quotation_payment.sum("amount", { where, transaction })) ?? 0);
   const projectedTotal = existingTotal + Number(amount);
   const total = Number(quotation.total);
 
-  if (projectedTotal > total + OVERPAY_TOLERANCE) {
+  if (projectedTotal > total + moneyUnit(scale)) {
     const remaining = Math.max(total - existingTotal, 0);
     throw new PaymentExceedsBalanceError(remaining);
   }
@@ -209,7 +217,7 @@ const insertQuotationPayment = async ({
   await logQuotationEvent({
     quotationId,
     action: "payment_added",
-    description: `${label} por S/ ${Number(input.amount).toFixed(2)}`,
+    description: `${label} por ${formatSoles(Number(input.amount))}`,
     actorId: createdBy,
     transaction,
   });

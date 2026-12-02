@@ -1,4 +1,4 @@
-import { roundMoney } from "../../../../../utils/numbers";
+import { DEFAULT_MONEY_SCALE, MoneyScale, roundMoney } from "../../../../../utils/numbers";
 import { ProductModel } from "../../../product/model/product.model";
 import { QuotationItemPricingMode } from "../../../quotation/model/quotation_item.model";
 
@@ -33,13 +33,18 @@ const tierPrice = (product: ProductModel, field: keyof ProductModel): number | n
 // ninguna, la de menor volumen disponible. Sin ningún precio cargado, el
 // item queda en 0 y la cotización no puede pasar a Pendiente hasta
 // completarlo. La técnica no se suma: la web no la elige.
-export const suggestDraftPricing = (product: ProductModel, quantity: number): DraftItemPricing => {
+// `scale`: decimales de la empresa (02-dic, "Montos con 4 decimales").
+export const suggestDraftPricing = (
+  product: ProductModel,
+  quantity: number,
+  scale: MoneyScale = DEFAULT_MONEY_SCALE
+): DraftItemPricing => {
   const priced = TIERS.map((tier) => ({ ...tier, price: tierPrice(product, tier.field) })).filter(
     (tier): tier is typeof tier & { price: number } => tier.price !== null
   );
   const chosen = priced.find((tier) => quantity >= tier.minQuantity) ?? priced[priced.length - 1];
   if (!chosen) return { pricing_mode: "unit", unit_price: 0, subtotal: 0 };
 
-  const unitPrice = roundMoney(chosen.price);
-  return { pricing_mode: chosen.mode, unit_price: unitPrice, subtotal: roundMoney(unitPrice * quantity) };
+  const unitPrice = roundMoney(chosen.price, scale);
+  return { pricing_mode: chosen.mode, unit_price: unitPrice, subtotal: roundMoney(unitPrice * quantity, scale) };
 };

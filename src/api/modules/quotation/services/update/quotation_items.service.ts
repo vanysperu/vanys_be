@@ -2,7 +2,8 @@ import { Op, QueryTypes, Transaction } from "sequelize";
 import { DataBase } from "../../../../../database";
 import { AppError } from "../../../../../core/errors/AppError";
 import { nowUtc } from "../../../../../utils/dateUtils";
-import { roundMoney } from "../../../../../utils/numbers";
+import { MoneyScale, roundMoney, solesText } from "../../../../../utils/numbers";
+import { assertMoneyScale, getCompanyMoneyScale } from "../../../../../core/money/company_money_scale";
 import { computeQuotationTotal } from "../../model/quotation.model";
 import { QuotationItemDiscountType, QuotationItemModel } from "../../model/quotation_item.model";
 import { applyItemDiscount } from "../shared/item_discount";
@@ -112,7 +113,16 @@ async function priceSavedItems({
   productNames: Map<number, string>;
   companyId: number;
   transaction: Transaction;
-}): Promise<SavedItem[]> {
+}): Promise<{ items: SavedItem[]; scale: MoneyScale }> {
+  // Decimales de la empresa (02-dic, "Montos con 4 decimales").
+  const scale = await getCompanyMoneyScale(companyId, transaction);
+  assertMoneyScale(
+    scale,
+    items.map((item) => ({
+      value: item.discount_type === "final_price" ? item.discount_value : null,
+      label: "El precio final con descuento",
+    }))
+  );
   const previousOf = (item: SavedQuotationItemInput) => (item.id ? previousById.get(Number(item.id)) : undefined);
   const changed = items.filter((item) => {
     const previous = previousOf(item);
@@ -122,7 +132,7 @@ async function priceSavedItems({
   const pricedByInput = new Map(changed.map((item, index) => [item, priced.items[index]]));
   const variants = await loadProductVariants(items.map((item) => Number(item.product_id)));
 
-  return items.map((item) => {
+  const savedItems = items.map((item): SavedItem => {
     const previous = previousOf(item);
     const pricedItem = pricedByInput.get(item);
     if (pricedItem) {
@@ -158,7 +168,8 @@ async function priceSavedItems({
     const discounted = applyItemDiscount(
       agreedListPrice(kept),
       item,
-      productNames.get(Number(kept.product_id)) ?? "el producto"
+      productNames.get(Number(kept.product_id)) ?? "el producto",
+      scale
     );
     const unitPrice = discounted.unit_price;
     const quantity = Number(item.quantity);
@@ -174,9 +185,10 @@ async function priceSavedItems({
       discount_type: discounted.discount_type,
       discount_value: discounted.discount_value,
       list_unit_price: discounted.list_unit_price,
-      subtotal: roundMoney(unitPrice * quantity),
+      subtotal: roundMoney(unitPrice * quantity, scale),
     };
   });
+  return { items: savedItems, scale };
 }
 
 const isModified = (item: SavedItem) => {
@@ -342,7 +354,7 @@ export async function saveQuotationItems({
     });
     await assertNoPurchaseOrders([...removed, ...productChanged], productNames, transaction);
 
-    const saved = await priceSavedItems({
+    const { items: saved, scale } = await priceSavedItems({
       items: input.items,
       previousById,
       productNames,
@@ -350,16 +362,19 @@ export async function saveQuotationItems({
       transaction,
     });
     // Un producto "no aceptado" por el cliente sigue en la cotización pero no suma.
-    const subtotal = roundMoney(saved.filter((item) => !item.previous?.is_excluded).reduce((sum, item) => sum + item.subtotal, 0));
+    const subtotal = roundMoney(
+      saved.filter((item) => !item.previous?.is_excluded).reduce((sum, item) => sum + item.subtotal, 0),
+      scale
+    );
     const includesIgv = input.includes_igv ?? quotation.includes_igv;
     const igvRate = await getIgvRate(quotation.company_id);
-    const total = roundMoney(computeQuotationTotal(subtotal, Boolean(includesIgv), igvRate));
+    const total = computeQuotationTotal(subtotal, Boolean(includesIgv), igvRate, scale);
 
     const totalPaid = Number(quotation.total_paid);
     if (totalPaid > total) {
       throw new AppError(
         400,
-        `No se puede guardar: el cliente ya pagó S/ ${totalPaid.toFixed(2)} y el nuevo total sería S/ ${total.toFixed(2)}. Corrige los pagos primero.`,
+        `No se puede guardar: el cliente ya pagó ${solesText(totalPaid, scale)} y el nuevo total sería ${solesText(total, scale)}. Corrige los pagos primero.`,
         undefined,
         "TOTAL_BELOW_PAID"
       );
@@ -392,14 +407,14 @@ export async function saveQuotationItems({
       { where: { id: quotationId }, transaction }
     );
 
-    const previousTotal = Number(quotation.total).toFixed(2);
+    const previousTotal = solesText(quotation.total, scale);
     await logQuotationEvent({
       quotationId,
       action: "updated",
       description:
         quotation.status === "quote_requested"
-          ? `Se completaron los productos de la cotización (${saved.length} producto(s), total S/ ${total.toFixed(2)})`
-          : `Se editó la cotización: total S/ ${previousTotal} → S/ ${total.toFixed(2)} (${changes.added} agregado(s), ${changes.modified} modificado(s), ${changes.removed} quitado(s))`,
+          ? `Se completaron los productos de la cotización (${saved.length} producto(s), total ${solesText(total, scale)})`
+          : `Se editó la cotización: total ${previousTotal} → ${solesText(total, scale)} (${changes.added} agregado(s), ${changes.modified} modificado(s), ${changes.removed} quitado(s))`,
       actorId: updatedBy,
       transaction,
     });

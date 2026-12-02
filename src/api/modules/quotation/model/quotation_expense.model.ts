@@ -44,7 +44,7 @@ export function QuotationExpenseFactory(sequelize: Sequelize): QuotationExpenseS
       id: { type: DataTypes.BIGINT, allowNull: false, primaryKey: true, autoIncrement: true },
       quotation_id: { type: DataTypes.BIGINT, allowNull: false },
       description: { type: DataTypes.TEXT, allowNull: false },
-      amount: { type: DataTypes.DECIMAL(10, 2), allowNull: false },
+      amount: { type: DataTypes.DECIMAL(12, 4), allowNull: false },
       category: { type: DataTypes.STRING(50), allowNull: true },
       spent_at: { type: DataTypes.DATEONLY, allowNull: false },
       funding_source: { type: DataTypes.ENUM("company", "employee"), allowNull: false, defaultValue: "company" },

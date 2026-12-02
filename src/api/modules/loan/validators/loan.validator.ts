@@ -1,5 +1,5 @@
 import { body, param, query } from "express-validator";
-import { moneyAmountRule, moneyDateRule } from "../../../../core/validators/money.validator";
+import { MAX_MONEY_AMOUNT, moneyAmountRule, moneyDateRule, moneyDecimalsValidator } from "../../../../core/validators/money.validator";
 import { optionalPeruPhoneRule } from "../../../../core/validators/phone.validator";
 import { LOAN_STATUS_FILTERS } from "../types/loan.types";
 
@@ -67,7 +67,13 @@ export const updateLoanValidator = [
     .withMessage("Máximo 150 caracteres"),
   optionalText("borrower_document", 20),
   optionalPeruPhoneRule("borrower_phone"),
-  body("principal").optional().isFloat({ gt: 0 }).withMessage("El monto prestado debe ser mayor a 0").toFloat(),
+  body("principal")
+    .optional()
+    .isFloat({ gt: 0, max: MAX_MONEY_AMOUNT })
+    .withMessage("El monto prestado debe ser mayor a 0")
+    .bail()
+    .custom(moneyDecimalsValidator("El monto prestado"))
+    .toFloat(),
   interestRateRule(true),
   body("loaned_at").optional().custom((value: unknown) => typeof value === "string" && DATE_ONLY.test(value)).withMessage("La fecha no es válida"),
   body("due_date").optional({ values: "null" }).matches(DATE_ONLY).withMessage("La fecha no es válida (formato AAAA-MM-DD)"),

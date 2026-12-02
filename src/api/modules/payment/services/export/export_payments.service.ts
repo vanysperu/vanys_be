@@ -1,6 +1,6 @@
 import { assertExportSize, EXPORT_MAX_ROWS } from "../../../../../core/excel/excel_export";
 import { ExcelSheet } from "../../../../../core/excel/excel_export.types";
-import { excelDate, excelMoney, quotationCodeOf } from "../../../../../core/excel/excel_format";
+import { excelDate, excelMoney, quotationCodeOf, excelMoneyDecimalsFor } from "../../../../../core/excel/excel_format";
 import { loadGeneralVariableNames } from "../../../../../core/excel/excel_labels";
 import { getPaymentsList, PaymentListFilter } from "../find/payment.service";
 
@@ -10,6 +10,8 @@ import { getPaymentsList, PaymentListFilter } from "../find/payment.service";
  * anulado se lista para que se vea, pero no suma).
  */
 export async function exportPaymentsService(filters: Omit<PaymentListFilter, "page" | "limit">): Promise<ExcelSheet> {
+  // Decimales del dinero de la empresa del reporte (02-dic, "Montos con 4 decimales").
+  const moneyDecimals = await excelMoneyDecimalsFor(filters.companyId);
   const result = await getPaymentsList({ ...filters, page: 1, limit: EXPORT_MAX_ROWS });
   assertExportSize(result.meta.total);
   const methods = await loadGeneralVariableNames("payment_method", filters.companyId);
@@ -29,6 +31,7 @@ export async function exportPaymentsService(filters: Omit<PaymentListFilter, "pa
 
   return {
     name: "Pagos",
+    moneyDecimals,
     columns: [
       { header: "Fecha", width: 12 },
       { header: "Cotización", width: 12 },

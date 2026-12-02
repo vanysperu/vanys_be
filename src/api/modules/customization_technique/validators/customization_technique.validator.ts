@@ -1,5 +1,6 @@
 import { body, param } from "express-validator";
 import { DataBase } from "../../../../database";
+import { moneyPriceRule } from "../../../../core/validators/money.validator";
 
 // Mismo criterio que productos (product.validator.ts): la técnica tiene 4
 // precios por volumen y al menos uno debe estar cargado — si no, no se
@@ -16,10 +17,10 @@ const atLeastOnePriceValidator = body().custom((_, { req }) => {
 });
 
 const tierPriceValidators = [
-  body("price_unit").optional({ values: "null" }).isFloat({ min: 0, max: 99999999.99 }).withMessage("El precio por unidad debe ser un número positivo"),
-  body("price_hundred").optional({ values: "null" }).isFloat({ min: 0, max: 99999999.99 }).withMessage("El precio por ciento debe ser un número positivo"),
-  body("price_half_thousand").optional({ values: "null" }).isFloat({ min: 0, max: 99999999.99 }).withMessage("El precio por medio millar debe ser un número positivo"),
-  body("price_thousand").optional({ values: "null" }).isFloat({ min: 0, max: 99999999.99 }).withMessage("El precio por millar debe ser un número positivo"),
+  moneyPriceRule("price_unit", "El precio por unidad debe ser un número positivo", "El precio por unidad"),
+  moneyPriceRule("price_hundred", "El precio por ciento debe ser un número positivo", "El precio por ciento"),
+  moneyPriceRule("price_half_thousand", "El precio por medio millar debe ser un número positivo", "El precio por medio millar"),
+  moneyPriceRule("price_thousand", "El precio por millar debe ser un número positivo", "El precio por millar"),
 ];
 
 export const createTechniqueValidator = [

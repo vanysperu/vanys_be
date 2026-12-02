@@ -3,6 +3,7 @@ import { AppError } from "../../../../core/errors/AppError";
 import { nowUtc } from "../../../../utils/dateUtils";
 import { isFeatureCode } from "./shared/feature_catalog";
 import { getCompanyFeaturesService } from "./get_features.service";
+import { forgetCompanyMoneyScale } from "../../../../core/money/company_money_scale";
 import type { CompanyFeatureDto } from "../types/company_feature.types";
 
 // Prende o apaga funcionalidades de una empresa (solo Super Administrador).
@@ -46,6 +47,9 @@ export const setCompanyFeaturesService = async (
       );
     }
   });
+  // Los decimales del dinero se guardan unos segundos en memoria: el cambio
+  // vale desde ya, no recién cuando vence.
+  forgetCompanyMoneyScale(companyId);
 
   return getCompanyFeaturesService(companyId);
 };

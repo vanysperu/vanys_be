@@ -1,5 +1,5 @@
 import { ExcelSheet } from "../../../../../core/excel/excel_export.types";
-import { excelDate, quotationCodeOf } from "../../../../../core/excel/excel_format";
+import { excelDate, quotationCodeOf, excelMoneyDecimalsFor } from "../../../../../core/excel/excel_format";
 import { StatisticsScope } from "../../../statistics/types/statistics.types";
 import { getIgvBreakdownService } from "../find/igv_breakdown.service";
 
@@ -12,6 +12,8 @@ export async function exportIgvBreakdownService(
   scope: StatisticsScope,
   period?: string
 ): Promise<{ period: string; sheets: ExcelSheet[] }> {
+  // Decimales del dinero de la empresa del reporte (02-dic, "Montos con 4 decimales").
+  const moneyDecimals = await excelMoneyDecimalsFor(scope.companyId);
   const breakdown = await getIgvBreakdownService(scope, period);
   const { sales, purchases, third_party: thirdParty } = breakdown;
   // Lo que pasó por cuentas de otra empresa (30-nov): no entra en la cuenta,
@@ -30,6 +32,7 @@ export async function exportIgvBreakdownService(
     sheets: [
       {
         name: "Cálculo",
+        moneyDecimals,
         columns: [{ header: "Concepto", width: 46 }, { header: "Monto", type: "money" }],
         rows: [
           ["IGV de las ventas (cobros del mes)", sales.total_igv],
@@ -40,6 +43,7 @@ export async function exportIgvBreakdownService(
       },
       {
         name: "Ventas",
+        moneyDecimals,
         columns: [
           { header: "Fecha", width: 12 },
           { header: "Cotización", width: 12 },
@@ -62,6 +66,7 @@ export async function exportIgvBreakdownService(
       },
       {
         name: "Compras",
+        moneyDecimals,
         columns: [
           { header: "Factura", width: 16 },
           { header: "Emisión", width: 12 },

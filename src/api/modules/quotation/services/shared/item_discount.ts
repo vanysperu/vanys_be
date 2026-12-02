@@ -1,5 +1,5 @@
 import { AppError } from "../../../../../core/errors/AppError";
-import { roundMoney } from "../../../../../utils/numbers";
+import { DEFAULT_MONEY_SCALE, MoneyScale, roundMoney, solesText } from "../../../../../utils/numbers";
 import { QuotationItemDiscountType } from "../../model/quotation_item.model";
 
 // Descuento opcional de un producto de la cotización (pedido del usuario,
@@ -24,11 +24,17 @@ const invalidDiscount = (message: string) => new AppError(400, message, undefine
 
 /**
  * Aplica el descuento al precio unitario de lista (producto + técnica, o el
- * precio libre). Sin tipo = sin descuento. El precio final se redondea a
- * céntimos ANTES de multiplicar por la cantidad, igual que el precio sin
- * descuento (el PDF tiene que cuadrar a mano).
+ * precio libre). Sin tipo = sin descuento. El precio final se redondea a los
+ * decimales de la empresa (`scale`: 2, o 4 con "Montos con 4 decimales") ANTES
+ * de multiplicar por la cantidad, igual que el precio sin descuento (el PDF
+ * tiene que cuadrar a mano). El porcentaje siempre va con 2 decimales.
  */
-export function applyItemDiscount(listUnitPrice: number, input: ItemDiscountInput, productName: string): DiscountedUnitPrice {
+export function applyItemDiscount(
+  listUnitPrice: number,
+  input: ItemDiscountInput,
+  productName: string,
+  scale: MoneyScale = DEFAULT_MONEY_SCALE
+): DiscountedUnitPrice {
   const type = input.discount_type ?? null;
   if (!type) return { unit_price: listUnitPrice, list_unit_price: null, discount_type: null, discount_value: null };
 
@@ -42,16 +48,16 @@ export function applyItemDiscount(listUnitPrice: number, input: ItemDiscountInpu
   if (type === "percent") {
     if (value <= 0) throw invalidDiscount(`Indica el descuento de "${productName}"`);
     if (value > 100) throw invalidDiscount(`El descuento de "${productName}" no puede pasar de 100%`);
-    const unitPrice = roundMoney(listUnitPrice * (1 - value / 100));
+    const unitPrice = roundMoney(listUnitPrice * (1 - value / 100), scale);
     return { unit_price: unitPrice, list_unit_price: listUnitPrice, discount_type: type, discount_value: roundMoney(value) };
   }
 
   // final_price: "que quede en S/ X" por unidad (S/ 0.00 = gratis). Tiene que
   // ser una rebaja real.
-  const finalPrice = roundMoney(value);
+  const finalPrice = roundMoney(value, scale);
   if (finalPrice >= listUnitPrice) {
     throw invalidDiscount(
-      `El precio final de "${productName}" (S/ ${finalPrice.toFixed(2)}) debe ser menor que su precio de S/ ${listUnitPrice.toFixed(2)}`
+      `El precio final de "${productName}" (${solesText(finalPrice, scale)}) debe ser menor que su precio de ${solesText(listUnitPrice, scale)}`
     );
   }
   return { unit_price: finalPrice, list_unit_price: listUnitPrice, discount_type: type, discount_value: finalPrice };

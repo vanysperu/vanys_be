@@ -14,6 +14,7 @@ import { ProductAttributes } from "../../../product/model/product.model";
 import { resolvePaymentAccountId } from "../../../variable_general/services/shared/payment_account.service";
 import { linkPurchaseToInvoice, registerInvoice } from "../../../invoice/services/shared/register_invoice";
 import { assertQuotationIsActive } from "../../../quotation/services/shared/active_quotation";
+import { assertMoneyScale, getCompanyMoneyScale } from "../../../../../core/money/company_money_scale";
 
 // Igual que en purchase_order.service.ts: el `include` anidado
 // (quotationItem -> product) no está declarado en `PurchaseOrderItemModel`
@@ -159,6 +160,8 @@ const createPurchaseOrderItemPurchase = async ({
     });
     if (!purchaseOrder) throw new Error("La orden de compra no existe");
     await assertQuotationIsActive(purchaseOrder.quotation_id, "registrar una compra", transaction);
+    // Decimales de la empresa (02-dic, "Montos con 4 decimales").
+    assertMoneyScale(await getCompanyMoneyScale(purchaseOrder.company_id, transaction), [{ value: amount, label: "El monto" }]);
 
     // La cuenta tiene que ser de la empresa DUEÑA de la orden y estar activa.
     // Con plata del trabajador queda sin cuenta: el egreso de la empresa es la

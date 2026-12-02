@@ -14,6 +14,8 @@ import { allocateIgvByLine } from "../shared/igv_breakdown";
 import { loadQuotationBranding, parseTermsLines } from "../shared/quotation_branding";
 import { CompanyAttributes } from "../../../company/model/company.model";
 import { VariableGeneralAttributes } from "../../../variable_general/models/variable_general.model";
+import { MoneyScale } from "../../../../../utils/numbers";
+import { getCompanyMoneyScale } from "../../../../../core/money/company_money_scale";
 
 // Shape ya "aplanado" (toJSON()) de la cotización + sus asociaciones que
 // realmente usa el generador de PDF — evita tipar todo `data` como `any`
@@ -35,10 +37,10 @@ interface QuotationPdfItem {
 }
 
 // "−20%" o "−S/ 5.00" (por unidad) para la columna "Desc." del PDF.
-const discountLabel = (item: QuotationPdfItem): string => {
+const discountLabel = (item: QuotationPdfItem, scale: MoneyScale): string => {
   if (item.list_unit_price === null || item.list_unit_price === undefined) return "—";
   if (item.discount_type === "percent") return `−${Number(item.discount_value)}%`;
-  return `−${money(Number(item.list_unit_price) - Number(item.unit_price))}`;
+  return `−${pdfMoney(Number(item.list_unit_price) - Number(item.unit_price), scale)}`;
 };
 
 // Cuánto se descontó en total (precio de lista − precio final) × cantidad,
@@ -55,6 +57,8 @@ const totalDiscount = (items: QuotationPdfItem[]): number =>
 interface QuotationPdfData {
   id: number;
   company_id: number;
+  // Decimales de la empresa (02-dic, "Montos con 4 decimales").
+  money_scale: MoneyScale;
   status: string;
   includes_delivery: boolean;
   includes_design: boolean;
@@ -98,7 +102,6 @@ registerPdfFonts();
 // async/por ruta de archivo dentro de la librería). Ahora salen de la base
 // (company_asset), ver loadCompanyAssetDataUri.
 
-const money = pdfMoney;
 
 const styles = StyleSheet.create({
   // Estilos compartidos con los demás PDF (core/pdf/pdf_shared.ts).
@@ -181,6 +184,7 @@ const isWalletAccount = (account: QuotationPdfData["paymentAccounts"][number]) =
 
 const QuotationDocument = (props: { data: QuotationPdfData }) => {
   const { data } = props;
+  const money = (value: number): string => pdfMoney(value, data.money_scale);
   const logoDataUri = data.logoDataUri;
   // Si ningún item lleva técnica (productos sin personalización), la columna
   // "Técnica" se omite entera; si se mezclan, los que no llevan muestran "—".
@@ -325,7 +329,7 @@ const QuotationDocument = (props: { data: QuotationPdfData }) => {
           // configurado hoy) repartido entre las líneas con el mismo reparto
           // que el detalle en pantalla (QuotationDetailDialog.tsx), así cada
           // fila cuadra y las filas suman exactamente el resumen.
-          ...allocateIgvByLine(data.items, data.includes_igv ? Number(data.total) - Number(data.subtotal) : 0).map(
+          ...allocateIgvByLine(data.items, data.includes_igv ? Number(data.total) - Number(data.subtotal) : 0, data.money_scale).map(
             ({ line: item, amounts }) =>
               createElement(
                 View,
@@ -347,7 +351,7 @@ const QuotationDocument = (props: { data: QuotationPdfData }) => {
                         { style: [styles.td, styles.colListPrice], key: "list" },
                         money(Number(item.list_unit_price ?? item.unit_price))
                       ),
-                      createElement(Text, { style: [styles.td, styles.colDiscount], key: "discount" }, discountLabel(item)),
+                      createElement(Text, { style: [styles.td, styles.colDiscount], key: "discount" }, discountLabel(item, data.money_scale)),
                     ]
                   : []),
                 createElement(Text, { style: [styles.td, styles.colPrice] }, money(item.unit_price)),
@@ -554,6 +558,7 @@ export const generateQuotationPdf = async (quotationId: number): Promise<Buffer>
     paymentAccounts: accountsWithQr,
     logoDataUri,
     brandColor,
+    money_scale: await getCompanyMoneyScale(plain.company_id),
   };
 
   // `QuotationDocument` es una función común (no un componente que React

@@ -3,6 +3,7 @@ import { DataBase } from "../../../../../database";
 import { QuotationStatus } from "../../../quotation/model/quotation.model";
 import { StatisticsScope } from "../../types/statistics.types";
 import { excludePracticeCompaniesSql } from "../../../../../core/rbac/practiceScope";
+import { MAX_MONEY_SCALE, roundMoney } from "../../../../../utils/numbers";
 
 // "Ganada": el cliente aceptó y la cotización siguió su curso.
 export const WON_STATUSES: QuotationStatus[] = [
@@ -57,7 +58,10 @@ export const selectRows = async <T>(sql: string, replacements: Record<string, un
   (await DataBase.instance.sequelize.query(sql, { type: QueryTypes.SELECT, replacements })) as T[];
 
 // MySQL devuelve DECIMAL/SUM como texto: se pasa a número redondeado a 2.
-export const toMoney = (value: unknown): number => Math.round(Number(value ?? 0) * 100) / 100;
+// Montos de estadísticas (sumas y promedios): redondeo a S/ 0.0001, así sirven
+// para empresas de 2 y de 4 decimales; la pantalla los muestra con los
+// decimales de la empresa (02-dic, "Montos con 4 decimales").
+export const toMoney = (value: unknown): number => roundMoney(Number(value ?? 0), MAX_MONEY_SCALE);
 export const toCount = (value: unknown): number => Number(value ?? 0);
 
 // a / b, o null si no hay base para calcular (evita "0 %" engañosos).

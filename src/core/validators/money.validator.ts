@@ -1,13 +1,18 @@
-import { body, CustomValidator, ValidationChain } from "express-validator";
+import { Request } from "express";
+import { body, CustomValidator, Meta, ValidationChain } from "express-validator";
+import { IToken } from "../../api/interfaces/IToken.interface";
 import { todayInBusinessTz } from "../../utils/dateUtils";
+import { MAX_MONEY_SCALE, MoneyScale, hasAtMostDecimals } from "../../utils/numbers";
+import { getCompanyMoneyScale } from "../money/company_money_scale";
 
 // Reglas compartidas por todo lo que mueve dinero (pagos, gastos, compras,
 // movimientos de caja y reposiciones a trabajadores), para que ninguna
 // pantalla acepte algo que otra rechaza y Caja no reciba datos que no
 // cuadran.
 
-// Tope de DECIMAL(10, 2), la columna de todos los montos.
-export const MAX_MONEY_AMOUNT = 99999999.99;
+// Tope de las columnas de dinero: 8 cifras enteras (DECIMAL(12, 4) desde el
+// 02-dic; antes DECIMAL(10, 2)).
+export const MAX_MONEY_AMOUNT = 99999999.9999;
 
 // Fechas anteriores a esto son casi seguro un error de tipeo (ej. 0202 en
 // vez de 2026) que dejaría el movimiento perdido fuera de cualquier filtro.
@@ -23,10 +28,28 @@ const isRealDateOnly = (value: string): boolean => {
   return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
 };
 
-// Más de 2 decimales no existe en soles: MySQL redondea en silencio al
-// guardar en DECIMAL(10, 2), y lo guardado dejaba de coincidir con lo que la
-// persona escribió.
-const hasAtMostTwoDecimals = (value: unknown): boolean => /^-?\d+(\.\d{1,2})?$/.test(String(value).trim());
+// Decimales que admite quien escribe (02-dic): los de SU empresa (2, o 4 con
+// "Montos con 4 decimales"). El Super Administrador no tiene empresa: acá pasa
+// con 4 y el service revisa la empresa sobre la que actúa (assertMoneyScale).
+// Más decimales de los permitidos se rechazan: MySQL redondeaba en silencio al
+// guardar, y lo guardado dejaba de coincidir con lo que la persona escribió.
+export const actorMoneyScale = async (req: Request): Promise<MoneyScale> => {
+  const user = req.user as IToken | undefined;
+  if (!user || user.isSystem || !user.companyId) return MAX_MONEY_SCALE;
+  return getCompanyMoneyScale(user.companyId);
+};
+
+// Revisión de decimales reutilizable para cualquier campo de dinero (precios,
+// totales de factura, saldos iniciales...). `label`: "El monto", "El precio".
+// Los vacíos pasan: si el campo es obligatorio, eso lo dice otra regla.
+export const moneyDecimalsValidator =
+  (label = "El monto"): CustomValidator =>
+  async (value: unknown, { req }: Meta) => {
+    if (value === null || value === undefined || value === "") return true;
+    const scale = await actorMoneyScale(req as Request);
+    if (!hasAtMostDecimals(value, scale)) throw new Error(`${label} admite como máximo ${scale} decimales`);
+    return true;
+  };
 
 // onlyIf: para campos de un objeto opcional (ej. el adelanto al aceptar): la
 // regla solo corre si la condición se cumple.
@@ -46,10 +69,18 @@ export const moneyAmountRule = (
     .isFloat({ gt: 0, max: MAX_MONEY_AMOUNT })
     .withMessage(requiredMessage)
     .bail()
-    .custom((value: unknown) => {
-      if (!hasAtMostTwoDecimals(value)) throw new Error("El monto admite como máximo 2 decimales");
-      return true;
-    });
+    .custom(moneyDecimalsValidator("El monto"));
+
+// Precio o monto que puede ser 0 (precios del catálogo, precio libre de un
+// producto, total de una factura...): número de 0 al tope de la columna, con los
+// decimales de la empresa de quien escribe (02-dic).
+export const moneyPriceRule = (field: string, invalidMessage: string, label = "El precio"): ValidationChain =>
+  body(field)
+    .optional({ values: "null" })
+    .isFloat({ min: 0, max: MAX_MONEY_AMOUNT })
+    .withMessage(invalidMessage)
+    .bail()
+    .custom(moneyDecimalsValidator(label));
 
 // Fecha de un movimiento de dinero: día calendario de Lima (YYYY-MM-DD),
 // nunca futura — el dinero todavía no se movió — y nunca absurda. Se

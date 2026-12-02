@@ -2,6 +2,7 @@ import { QueryTypes } from "sequelize";
 import { DataBase } from "../../../../../database";
 import { buildPaginationMeta, PaginatedResult } from "../../../../../core/utils/paginate";
 import { QuotationStatus } from "../../../quotation/model/quotation.model";
+import { MAX_MONEY_SCALE, roundMoney } from "../../../../../utils/numbers";
 
 // "Lo que me falta cobrar" (pedido explícito del usuario): cotizaciones ya
 // comprometidas por el cliente cuyo saldo (total - total_paid) sigue
@@ -20,9 +21,11 @@ export const RECEIVABLE_STATUSES: QuotationStatus[] = [
   "finished",
 ];
 
-// Margen de un céntimo (mismo criterio que OVERPAY_TOLERANCE en pagos):
-// un saldo de S/ 0.004 por redondeo no es una deuda real.
-export const RECEIVABLE_MIN_BALANCE = 0.01;
+// La unidad más chica de dinero: S/ 0.0001 (02-dic, "Montos con 4 decimales").
+// Una empresa de 2 decimales solo tiene saldos de 0 o de S/ 0.01 para arriba,
+// así que para ella es lo mismo que el S/ 0.01 de antes; con 4 decimales, un
+// saldo de S/ 0.0050 sí es una deuda real.
+export const RECEIVABLE_MIN_BALANCE = 0.0001;
 const MIN_BALANCE = RECEIVABLE_MIN_BALANCE;
 
 export type ReceivableOrderBy = "created_at" | "balance" | "total";
@@ -154,7 +157,7 @@ const getReceivablesList = async (
     status: row.status,
     total: Number(row.total),
     total_paid: Number(row.total_paid),
-    balance: Number(Number(row.balance).toFixed(2)),
+    balance: roundMoney(Number(row.balance), MAX_MONEY_SCALE),
     business_unit_id: row.business_unit_id,
     created_at: new Date(row.created_at).toISOString(),
     last_paid_at: row.last_paid_at,
@@ -164,7 +167,7 @@ const getReceivablesList = async (
     data,
     meta: buildPaginationMeta(Number(summaryRow?.total ?? 0), filter.page, filter.limit),
     summary: {
-      total_balance: Number(Number(summaryRow?.total_balance ?? 0).toFixed(2)),
+      total_balance: roundMoney(Number(summaryRow?.total_balance ?? 0), MAX_MONEY_SCALE),
       quotation_count: Number(summaryRow?.total ?? 0),
     },
   };

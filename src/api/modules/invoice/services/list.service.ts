@@ -13,6 +13,7 @@ import {
   invoiceSearchReplacements,
   loadInvoicePurchases,
 } from "./shared/invoice_purchases";
+import { MAX_MONEY_SCALE, roundMoney } from "../../../../utils/numbers";
 
 interface InvoiceRow {
   id: number;
@@ -62,7 +63,8 @@ const scopeConditions = (filter: InvoiceListFilter) => {
   return conditions;
 };
 
-const toMoney = (value: number): number => Math.round(value * 100) / 100;
+// Sumas: redondeo a S/ 0.0001; con montos de 2 decimales da lo mismo (02-dic).
+const toMoney = (value: number): number => roundMoney(value, MAX_MONEY_SCALE);
 
 // El gasto general de la fila (30-nov), o null en una de compra o emitida.
 const generalExpenseOf = (row: InvoiceRow): InvoiceGeneralExpense | null => {

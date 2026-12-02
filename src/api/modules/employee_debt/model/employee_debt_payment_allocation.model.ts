@@ -34,7 +34,7 @@ export function EmployeeDebtPaymentAllocationFactory(sequelize: Sequelize): Empl
       company_id: { type: DataTypes.BIGINT, allowNull: false },
       employee_debt_payment_id: { type: DataTypes.BIGINT, allowNull: false },
       employee_debt_id: { type: DataTypes.BIGINT, allowNull: false },
-      amount: { type: DataTypes.DECIMAL(10, 2), allowNull: false },
+      amount: { type: DataTypes.DECIMAL(12, 4), allowNull: false },
       created_by: { type: DataTypes.BIGINT, allowNull: true },
       created_at: { type: DataTypes.DATE, allowNull: false, defaultValue: DataTypes.NOW },
       updated_by: { type: DataTypes.BIGINT, allowNull: true },

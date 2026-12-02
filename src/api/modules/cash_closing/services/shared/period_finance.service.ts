@@ -1,7 +1,10 @@
 import { getPeriodFinances, PeriodFinance } from "../../../cash_movement/services/shared/period_finance";
 import { CashPeriodTotals } from "../../types/cash_closing.types";
+import { MAX_MONEY_SCALE, roundMoney } from "../../../../../utils/numbers";
 
-const toMoney = (value: number): number => Math.round(value * 100) / 100;
+// Sumas: redondeo a la unidad más chica (S/ 0.0001); con montos de 2 decimales
+// da lo mismo que antes (02-dic, "Montos con 4 decimales").
+const toMoney = (value: number): number => roundMoney(value, MAX_MONEY_SCALE);
 
 // Un mes cerrado manda con sus totales guardados (lo que se vio al cerrar);
 // el IGV se recalcula igual, porque el cierre no lo guarda.

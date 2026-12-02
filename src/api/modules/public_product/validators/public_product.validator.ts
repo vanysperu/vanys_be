@@ -9,7 +9,7 @@ export const BULK_MAX_PRODUCTS = 200;
 const priceRule = (field: string, label: string) =>
   body(`products.*.${field}`)
     .optional({ values: "null" })
-    .isFloat({ min: 0, max: 99999999.99 })
+    .isFloat({ min: 0, max: 99999999.9999 })
     .withMessage(`El precio ${label} debe ser un número positivo`)
     .toFloat();
 

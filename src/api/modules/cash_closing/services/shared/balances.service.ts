@@ -1,6 +1,6 @@
 import { QueryTypes, Transaction } from "sequelize";
 import { DataBase } from "../../../../../database";
-import { fromCents, toCents } from "../../../../../core/utils/money";
+import { fromMoneyUnits, toMoneyUnits } from "../../../../../core/utils/money";
 import {
   addDaysToDateOnly,
   capitalizeEs,
@@ -96,10 +96,10 @@ export async function loadFlowsByAccount(
           accountKey,
           paymentAccountId: account.payment_account_id,
           name: account.payment_account_name,
-          incomeCents: toCents(account.income),
-          expenseCents: toCents(account.expense),
-          transfersCents: toCents(account.transfers),
-          adjustmentsCents: toCents(account.adjustments),
+          incomeCents: toMoneyUnits(account.income),
+          expenseCents: toMoneyUnits(account.expense),
+          transfersCents: toMoneyUnits(account.transfers),
+          adjustmentsCents: toMoneyUnits(account.adjustments),
         },
       ];
     })
@@ -123,8 +123,8 @@ export async function loadDeclaredOpenings(
         accountKey: Number(row.account_key),
         paymentAccountId: row.payment_account_id === null ? null : Number(row.payment_account_id),
         name: row.account_name,
-        cents: toCents(row.amount),
-        historyCents: row.history_amount === null ? null : toCents(row.history_amount),
+        cents: toMoneyUnits(row.amount),
+        historyCents: row.history_amount === null ? null : toMoneyUnits(row.history_amount),
       },
     ])
   );
@@ -210,7 +210,7 @@ async function runningBase(
   if (anchorState) {
     const stored = await loadStoredBalances(anchorState.id, transaction);
     stored.forEach((row, key) =>
-      base.set(key, { accountKey: key, paymentAccountId: row.payment_account_id, name: row.account_name, cents: toCents(row.closing) })
+      base.set(key, { accountKey: key, paymentAccountId: row.payment_account_id, name: row.account_name, cents: toMoneyUnits(row.closing) })
     );
   } else {
     const declared = await loadDeclaredOpenings(ledger.id, transaction);
@@ -249,7 +249,7 @@ async function openingBalancesFor(
     return new Map(
       [...stored].map(([key, row]) => [
         key,
-        { accountKey: key, paymentAccountId: row.payment_account_id, name: row.account_name, cents: toCents(row.closing) },
+        { accountKey: key, paymentAccountId: row.payment_account_id, name: row.account_name, cents: toMoneyUnits(row.closing) },
       ])
     );
   }
@@ -286,7 +286,7 @@ const displayName = (ref: AccountRef, names: Map<number, string>): string => {
 export const totalsOf = (balances: readonly CashPeriodAccountBalance[]): CashPeriodTotals => {
   if (balances.length === 0) return { ...ZERO_TOTALS };
   const sum = (pick: (row: CashPeriodAccountBalance) => number) =>
-    fromCents(balances.reduce((total, row) => total + toCents(pick(row)), 0));
+    fromMoneyUnits(balances.reduce((total, row) => total + toMoneyUnits(pick(row)), 0));
   return {
     opening: sum((row) => row.opening),
     income: sum((row) => row.income),
@@ -338,12 +338,12 @@ export async function computePeriodBalances(
       account_key: accountKey,
       payment_account_id: paymentAccountId,
       account_name: name,
-      opening: fromCents(openingCents),
-      income: fromCents(flow?.incomeCents ?? 0),
-      expense: fromCents(flow?.expenseCents ?? 0),
-      transfers: fromCents(flow?.transfersCents ?? 0),
-      adjustments: fromCents(flow?.adjustmentsCents ?? 0),
-      closing: fromCents(openingCents + flowNetCents(flow)),
+      opening: fromMoneyUnits(openingCents),
+      income: fromMoneyUnits(flow?.incomeCents ?? 0),
+      expense: fromMoneyUnits(flow?.expenseCents ?? 0),
+      transfers: fromMoneyUnits(flow?.transfersCents ?? 0),
+      adjustments: fromMoneyUnits(flow?.adjustmentsCents ?? 0),
+      closing: fromMoneyUnits(openingCents + flowNetCents(flow)),
     }));
 }
 
@@ -413,17 +413,17 @@ export async function computeCurrentBalances(
         account_key: accountKey,
         payment_account_id: paymentAccountId,
         name,
-        base_balance: fromCents(baseCents),
-        income: fromCents(flow?.incomeCents ?? 0),
-        expense: fromCents(flow?.expenseCents ?? 0),
-        transfers: fromCents(flow?.transfersCents ?? 0),
-        adjustments: fromCents(flow?.adjustmentsCents ?? 0),
-        current_balance: fromCents(baseCents + flowNetCents(flow)),
+        base_balance: fromMoneyUnits(baseCents),
+        income: fromMoneyUnits(flow?.incomeCents ?? 0),
+        expense: fromMoneyUnits(flow?.expenseCents ?? 0),
+        transfers: fromMoneyUnits(flow?.transfersCents ?? 0),
+        adjustments: fromMoneyUnits(flow?.adjustmentsCents ?? 0),
+        current_balance: fromMoneyUnits(baseCents + flowNetCents(flow)),
       })
     );
 
   const sum = (pick: (row: CashBalanceAccount) => number) =>
-    fromCents(accounts.reduce((total, row) => total + toCents(pick(row)), 0));
+    fromMoneyUnits(accounts.reduce((total, row) => total + toMoneyUnits(pick(row)), 0));
 
   return {
     started: true,

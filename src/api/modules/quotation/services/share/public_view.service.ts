@@ -8,6 +8,8 @@ import { QuotationPublicLinkModel } from "../../model/quotation_public_link.mode
 import { allocateIgvByLine } from "../shared/igv_breakdown";
 import { loadQuotationBranding, parseTermsLines } from "../shared/quotation_branding";
 import { logQuotationEvent } from "../timeline/quotation_event.service";
+import { getCompanyMoneyScale } from "../../../../../core/money/company_money_scale";
+import { MoneyScale } from "../../../../../utils/numbers";
 
 // Lo que ve el cliente en /c/<código> (Sprint 2, ítem 7). EXACTAMENTE lo que ya
 // muestra el PDF: nunca costos, ganancia, gastos, compras, pagos internos,
@@ -42,6 +44,8 @@ export interface PublicQuotationView {
   subtotal: number;
   igv: number;
   total: number;
+  // Decimales con que se muestran los montos (02-dic, "Montos con 4 decimales").
+  moneyScale: MoneyScale;
   notes: string | null;
   company: {
     name: string;
@@ -143,7 +147,9 @@ export async function getPublicQuotationView(code: string): Promise<PublicQuotat
   const igvTotal = quotation.includes_igv ? total - subtotal : 0;
   // Lo que el cliente no aceptó no se le muestra (el total ya no lo suma).
   const acceptedItems = (quotation.items ?? []).filter((item) => !item.is_excluded);
-  const items = allocateIgvByLine(acceptedItems, igvTotal).map(({ line, amounts }) => ({
+  // Decimales de la empresa (02-dic, "Montos con 4 decimales").
+  const moneyScale = await getCompanyMoneyScale(quotation.company_id);
+  const items = allocateIgvByLine(acceptedItems, igvTotal, moneyScale).map(({ line, amounts }) => ({
     id: Number(line.id),
     productName: line.product?.name ?? "Producto",
     sku: line.product?.sku ?? null,
@@ -177,6 +183,7 @@ export async function getPublicQuotationView(code: string): Promise<PublicQuotat
     subtotal,
     igv: igvTotal,
     total,
+    moneyScale,
     notes: quotation.notes,
     company: {
       name: company?.business_name ?? "",

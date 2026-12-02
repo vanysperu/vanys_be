@@ -40,7 +40,8 @@ const LATE_MOVEMENTS_WARNING_DAYS = 5;
 export const periodLabel = (period: string): string => formatPeriodEs(period);
 const periodTitle = (period: string): string => capitalizeEs(formatPeriodEs(period));
 
-const solesFormatter = new Intl.NumberFormat("es-PE", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+// 2 decimales, o hasta 4 si el monto los tiene ("Montos con 4 decimales", 02-dic).
+const solesFormatter = new Intl.NumberFormat("es-PE", { minimumFractionDigits: 2, maximumFractionDigits: 4 });
 
 // "−S/ 150.00" (signo matemático, como en la UI).
 export const formatSolesSigned = (amount: number): string =>

@@ -2,6 +2,8 @@ import { Op, Transaction } from "sequelize";
 import { DataBase } from "../../../../../database";
 import { AppError } from "../../../../../core/errors/AppError";
 import { nowUtc } from "../../../../../utils/dateUtils";
+import { MoneyScale, roundOptionalMoney } from "../../../../../utils/numbers";
+import { getCompanyMoneyScale } from "../../../../../core/money/company_money_scale";
 import { purgeUnusedCompanyAssets } from "../../../uploads/services/delete/company_asset.service";
 import { ProductModel } from "../../model/product.model";
 import { resolveProductCategories } from "./catalog";
@@ -47,8 +49,9 @@ const noPriceError = () =>
     "PRICE_REQUIRED"
   );
 
-const toNullablePrice = (value: number | null | undefined) =>
-  value === undefined || value === null ? null : Number(value);
+// Redondeado a los decimales de la empresa (02-dic, "Montos con 4 decimales"):
+// antes lo hacía MySQL al guardar en DECIMAL(10, 2).
+const toNullablePrice = (value: number | null | undefined, scale: MoneyScale) => roundOptionalMoney(value, scale) ?? null;
 
 // Categoría/subcategoría al ACTUALIZAR: si no llega ninguna, se conservan.
 // Cambiar la categoría sin mandar subcategoría la limpia (la vieja colgaba de
@@ -119,6 +122,7 @@ export async function createProductRecord({
   // El SKU no puede ser el código de proveedor de otro producto.
   await assertSkuNotUsedAsCode({ companyId, productId: null, sku: input.sku, transaction });
 
+  const scale = await getCompanyMoneyScale(companyId, transaction);
   const now = nowUtc();
   // Lista blanca explícita — nunca `...input`: el body podía traer `id`,
   // `is_deleted` o columnas de auditoría.
@@ -130,10 +134,10 @@ export async function createProductRecord({
       description: input.description ?? null,
       // "" (campo vacío) se guarda como null: sin SKU.
       sku: input.sku || null,
-      price_unit: toNullablePrice(input.price_unit),
-      price_hundred: toNullablePrice(input.price_hundred),
-      price_half_thousand: toNullablePrice(input.price_half_thousand),
-      price_thousand: toNullablePrice(input.price_thousand),
+      price_unit: toNullablePrice(input.price_unit, scale),
+      price_hundred: toNullablePrice(input.price_hundred, scale),
+      price_half_thousand: toNullablePrice(input.price_half_thousand, scale),
+      price_thousand: toNullablePrice(input.price_thousand, scale),
       // Apagado por defecto (decisión del usuario): la mayoría no se personaliza.
       requires_customization: input.requires_customization ?? false,
       // D14: los productos NUEVOS nacen manejando stock (los existentes
@@ -179,6 +183,7 @@ export async function updateProductRecord({
   transaction: Transaction;
 }): Promise<void> {
   const companyId = Number(product.company_id);
+  const scale = await getCompanyMoneyScale(companyId, transaction);
   const nextPrices = Object.fromEntries(
     PRICE_FIELDS.map((field) => [field, input[field] !== undefined ? input[field] : product[field]])
   ) as Record<(typeof PRICE_FIELDS)[number], number | null>;
@@ -203,10 +208,10 @@ export async function updateProductRecord({
       description: input.description === undefined ? product.description : input.description,
       // "" (campo vacío) borra el SKU.
       sku: input.sku === undefined ? product.sku : input.sku || null,
-      price_unit: toNullablePrice(nextPrices.price_unit),
-      price_hundred: toNullablePrice(nextPrices.price_hundred),
-      price_half_thousand: toNullablePrice(nextPrices.price_half_thousand),
-      price_thousand: toNullablePrice(nextPrices.price_thousand),
+      price_unit: toNullablePrice(nextPrices.price_unit, scale),
+      price_hundred: toNullablePrice(nextPrices.price_hundred, scale),
+      price_half_thousand: toNullablePrice(nextPrices.price_half_thousand, scale),
+      price_thousand: toNullablePrice(nextPrices.price_thousand, scale),
       requires_customization: input.requires_customization ?? product.requires_customization,
       tracks_stock: input.tracks_stock ?? product.tracks_stock,
       is_perishable: input.is_perishable ?? product.is_perishable,

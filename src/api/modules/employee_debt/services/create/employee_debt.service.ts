@@ -1,10 +1,11 @@
 import { Op } from "sequelize";
 import { DataBase } from "../../../../../database";
 import { nowUtc } from "../../../../../utils/dateUtils";
-import { formatSoles, fromCents, toCents } from "../../../../../core/utils/money";
+import { formatSoles, fromMoneyUnits, toMoneyUnits } from "../../../../../core/utils/money";
 import { createLogService } from "../../../logs/services/create/log.services";
 import { LogAction } from "../../../logs/model/log.model";
 import { assertCashPeriodOpen } from "../../../../../core/money/cashPeriod";
+import { assertMoneyScale, getCompanyMoneyScale } from "../../../../../core/money/company_money_scale";
 
 export class DuplicateManualDebtError extends Error {}
 
@@ -37,7 +38,9 @@ const createManualEmployeeDebt = async (input: CreateManualEmployeeDebtInput) =>
     // pasaban el chequeo de duplicado a la vez).
     await DataBase.instance.user.findOne({ where: { id: input.userId }, transaction, lock: transaction.LOCK.UPDATE });
 
-    const amount = fromCents(toCents(input.amount));
+    // Decimales de la empresa (02-dic, "Montos con 4 decimales").
+    assertMoneyScale(await getCompanyMoneyScale(input.companyId, transaction), [{ value: input.amount, label: "El monto" }]);
+    const amount = fromMoneyUnits(toMoneyUnits(input.amount));
     const duplicate = await DataBase.instance.employee_debt.findOne({
       where: {
         company_id: input.companyId,

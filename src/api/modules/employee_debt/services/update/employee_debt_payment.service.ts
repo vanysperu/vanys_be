@@ -1,7 +1,7 @@
 import { Transaction } from "sequelize";
 import { DataBase } from "../../../../../database";
 import { AppError } from "../../../../../core/errors/AppError";
-import { formatSoles, fromCents, toCents } from "../../../../../core/utils/money";
+import { formatSoles, fromMoneyUnits, toMoneyUnits } from "../../../../../core/utils/money";
 import { nowUtc, toDateOnlyString } from "../../../../../utils/dateUtils";
 import { WriteScope } from "../../../../../core/rbac/writeScope";
 import { beginCashChange } from "../../../../../core/money/cashPeriod";
@@ -32,6 +32,7 @@ import { recalculateDebtsState } from "../shared/debt_state.service";
 import { assertDebtsInWriteScope, filterDebtsInWriteScope } from "../shared/debt_scope.service";
 import { AllocationChange, planReallocation } from "../shared/reimbursement_allocation";
 import { lockWorkerDebtsAndPayment } from "../shared/reimbursement_lock.service";
+import { assertMoneyScale, getCompanyMoneyScale } from "../../../../../core/money/company_money_scale";
 
 // Campos de una reposición que se pueden corregir. El trabajador NO: una
 // reposición al trabajador equivocado se anula y se registra la correcta.
@@ -99,12 +100,12 @@ const byAge = (left: EmployeeDebtModel, right: EmployeeDebtModel): number =>
   new Date(left.created_at).getTime() - new Date(right.created_at).getTime() || left.id - right.id;
 
 const roomCentsOf = (debt: EmployeeDebtModel): number =>
-  debt.status === "cancelled" ? 0 : toCents(debt.amount) - toCents(debt.paid_amount);
+  debt.status === "cancelled" ? 0 : toMoneyUnits(debt.amount) - toMoneyUnits(debt.paid_amount);
 
 const toSnapshots = (entries: readonly { debtId: number; cents: number }[]): AllocationSnapshot[] =>
   entries
     .filter((entry) => entry.cents > 0)
-    .map((entry) => ({ employee_debt_id: entry.debtId, amount: fromCents(entry.cents) }))
+    .map((entry) => ({ employee_debt_id: entry.debtId, amount: fromMoneyUnits(entry.cents) }))
     .sort((left, right) => left.employee_debt_id - right.employee_debt_id);
 
 /**
@@ -126,7 +127,7 @@ const planNewAllocations = async ({
   scope: WriteScope;
   transaction: Transaction;
 }): Promise<AllocationChange[]> => {
-  const currentByDebt = new Map(allocations.map((allocation) => [Number(allocation.employee_debt_id), toCents(allocation.amount)]));
+  const currentByDebt = new Map(allocations.map((allocation) => [Number(allocation.employee_debt_id), toMoneyUnits(allocation.amount)]));
   const ordered = [...debts].sort(byAge);
   const covered = ordered
     .filter((debt) => currentByDebt.has(debt.id))
@@ -141,7 +142,7 @@ const planNewAllocations = async ({
   if (plan.ok) return plan.changes;
   throw new AppError(
     400,
-    `Con este monto se le repondría más de lo que se le debe: la reposición puede ser como máximo de ${formatSoles(fromCents(plan.maxCents))}`,
+    `Con este monto se le repondría más de lo que se le debe: la reposición puede ser como máximo de ${formatSoles(fromMoneyUnits(plan.maxCents))}`,
     undefined,
     "REIMBURSEMENT_EXCEEDS_PENDING"
   );
@@ -178,7 +179,7 @@ const applyAllocationChanges = async ({
       continue;
     }
     if (existing) {
-      await existing.update({ amount: fromCents(change.afterCents), updated_by: actorId, updated_at: now }, { transaction });
+      await existing.update({ amount: fromMoneyUnits(change.afterCents), updated_by: actorId, updated_at: now }, { transaction });
       continue;
     }
     await DataBase.instance.employee_debt_payment_allocation.create(
@@ -187,7 +188,7 @@ const applyAllocationChanges = async ({
         company_id: companyId,
         employee_debt_payment_id: paymentId,
         employee_debt_id: change.debtId,
-        amount: fromCents(change.afterCents),
+        amount: fromMoneyUnits(change.afterCents),
         created_by: actorId,
         created_at: now,
         updated_by: actorId,
@@ -267,6 +268,8 @@ const correctEmployeeDebtPayment = async ({
     }
     await assertDebtsInWriteScope(coveredDebts, scope, NOT_FOUND_MESSAGE, transaction);
 
+    // Decimales de la empresa (02-dic, "Montos con 4 decimales").
+    assertMoneyScale(await getCompanyMoneyScale(payment.company_id, transaction), [{ value: input.amount, label: "El monto" }]);
     const previous = snapshotOf(payment);
     const next = applyRequested(previous, requestedOf(input));
     const changed = changedFieldsBetween(CORRECTABLE_REIMBURSEMENT_FIELDS, previous, next);
@@ -300,10 +303,10 @@ const correctEmployeeDebtPayment = async ({
     });
 
     const beforeAllocations = toSnapshots(
-      allocations.map((allocation) => ({ debtId: Number(allocation.employee_debt_id), cents: toCents(allocation.amount) }))
+      allocations.map((allocation) => ({ debtId: Number(allocation.employee_debt_id), cents: toMoneyUnits(allocation.amount) }))
     );
     const changes = changed.includes("amount")
-      ? await planNewAllocations({ debts, allocations, targetCents: toCents(Number(next.amount)), scope, transaction })
+      ? await planNewAllocations({ debts, allocations, targetCents: toMoneyUnits(Number(next.amount)), scope, transaction })
       : [];
     await applyAllocationChanges({ changes, allocations, paymentId, companyId: payment.company_id, actorId, transaction });
     const afterAllocations = changed.includes("amount")

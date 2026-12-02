@@ -2,6 +2,7 @@ import { DataBase } from "../../../../../database";
 import { assertCashPeriodOpen } from "../../../../../core/money/cashPeriod";
 import { nowUtc, toDateOnlyString } from "../../../../../utils/dateUtils";
 import { CashMovementAttributes } from "../../model/cash_movement.model";
+import { assertMoneyScale, getCompanyMoneyScale } from "../../../../../core/money/company_money_scale";
 
 export type CreateCashMovementDto = Pick<
   CashMovementAttributes,
@@ -26,6 +27,9 @@ const createCashMovement = async ({
   createdBy?: number;
 }) => {
   return DataBase.instance.sequelize.transaction(async (transaction) => {
+    // Decimales de la empresa (02-dic, "Montos con 4 decimales"): el Super
+    // Administrador escribe con 4; acá se revisa la empresa elegida.
+    assertMoneyScale(await getCompanyMoneyScale(movement.company_id, transaction), [{ value: movement.amount, label: "El monto" }]);
     // Cierre mensual de caja (fase 2): un movimiento nuevo no entra en un mes
     // ya cerrado.
     await assertCashPeriodOpen({

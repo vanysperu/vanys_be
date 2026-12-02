@@ -52,7 +52,7 @@ ni anular.
 - **Efectivo = sin cuenta**: un pago con método `cash` nunca guarda
   `payment_account_id` (si llega, se descarta). La migración
   `20261031100000` limpió los que habían quedado así.
-- Monto con máximo 2 decimales y fecha real, no futura (hora de Lima) —
+- Monto con los decimales de la empresa (2, o 4 con "Montos con 4 decimales", 02-dic) y fecha real, no futura (hora de Lima) —
   reglas compartidas en `core/validators/money.validator.ts`.
 - Editar/anular usa el alcance de **ESCRITURA** (`resolveWriteScope`): el
   pago hereda empresa y tienda de su cotización; otra empresa responde 403

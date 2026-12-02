@@ -11,7 +11,8 @@ import { ProductModel } from "../../../product/model/product.model";
 import { CustomizationTechniqueModel } from "../../../customization_technique/model/customization_technique.model";
 import { getIgvRate } from "../shared/tax_config";
 import { getQuotationValidityDays } from "../shared/quotation_validity";
-import { roundMoney } from "../../../../../utils/numbers";
+import { MoneyScale, roundMoney } from "../../../../../utils/numbers";
+import { assertMoneyScale, getCompanyMoneyScale } from "../../../../../core/money/company_money_scale";
 
 // Un admin de empresa no debe poder armar una cotización que referencie el
 // cliente/producto/técnica de OTRA empresa, aunque conozca sus ids (CLAUDE.md
@@ -259,7 +260,18 @@ const priceQuotationItems = async ({
   items: CreateQuotationItemInput[];
   companyId: number;
   transaction: Transaction;
-}): Promise<{ items: PricedQuotationItem[]; subtotal: number }> => {
+}): Promise<{ items: PricedQuotationItem[]; subtotal: number; scale: MoneyScale }> => {
+  // Decimales de la empresa (02-dic): 2, o 4 con "Montos con 4 decimales". Los
+  // precios escritos a mano no pueden tener más; los calculados se redondean así.
+  const scale = await getCompanyMoneyScale(companyId, transaction);
+  assertMoneyScale(
+    scale,
+    items.flatMap((item) => [
+      { value: item.custom_price, label: "El precio personalizado" },
+      { value: item.custom_technique_price, label: "El precio personalizado de la técnica" },
+      { value: item.discount_type === "final_price" ? item.discount_value : null, label: "El precio final con descuento" },
+    ])
+  );
   const productIds = items.map((item) => item.product_id);
   const techniqueIds = items.map((item) => item.technique_id).filter((id): id is number => Boolean(id));
 
@@ -290,11 +302,11 @@ const priceQuotationItems = async ({
     // que ve el cliente en el PDF — si se redondeara solo al final, un
     // precio con técnica porcentual (ej. 12.345) mostraría 12.35 pero
     // multiplicaría por 12.345 y el total no cerraría a mano.
-    const listUnitPrice = roundMoney(resolveUnitPrice(basePrice, technique, item.pricing_mode, item.custom_technique_price));
+    const listUnitPrice = roundMoney(resolveUnitPrice(basePrice, technique, item.pricing_mode, item.custom_technique_price), scale);
     // Descuento opcional (21-nov) sobre el precio unitario ya redondeado.
-    const discounted = applyItemDiscount(listUnitPrice, item, product.name);
+    const discounted = applyItemDiscount(listUnitPrice, item, product.name, scale);
     const unitPrice = discounted.unit_price;
-    const subtotal = roundMoney(computeItemSubtotal(unitPrice, quantity));
+    const subtotal = roundMoney(computeItemSubtotal(unitPrice, quantity), scale);
 
     const variant = resolveItemVariant({
       productName: product.name,
@@ -306,8 +318,8 @@ const priceQuotationItems = async ({
     return { ...item, ...variant, ...discounted, quantity, unit_price: unitPrice, subtotal };
   });
 
-  const subtotal = roundMoney(pricedItems.reduce((sum, item) => sum + item.subtotal, 0));
-  return { items: pricedItems, subtotal };
+  const subtotal = roundMoney(pricedItems.reduce((sum, item) => sum + item.subtotal, 0), scale);
+  return { items: pricedItems, subtotal, scale };
 };
 
 const createQuotation = async ({ input, createdBy }: { input: CreateQuotationInput; createdBy?: number }) => {
@@ -334,13 +346,13 @@ const createQuotation = async ({ input, createdBy }: { input: CreateQuotationInp
       }
     }
 
-    const { items: itemsWithPricing, subtotal } = await priceQuotationItems({
+    const { items: itemsWithPricing, subtotal, scale } = await priceQuotationItems({
       items: input.items,
       companyId: input.company_id,
       transaction,
     });
     const igvRate = await getIgvRate(input.company_id);
-    const total = roundMoney(computeQuotationTotal(subtotal, Boolean(input.includes_igv), igvRate));
+    const total = computeQuotationTotal(subtotal, Boolean(input.includes_igv), igvRate, scale);
 
     // Cada item arranca en la primera etapa de producción de la empresa
     // (globales + propias, ordenadas) — si aún no hay ninguna configurada,

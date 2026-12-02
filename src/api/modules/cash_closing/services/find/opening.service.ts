@@ -1,6 +1,6 @@
 import { QueryTypes, Transaction } from "sequelize";
 import { DataBase } from "../../../../../database";
-import { fromCents } from "../../../../../core/utils/money";
+import { fromMoneyUnits } from "../../../../../core/utils/money";
 import { addDaysToDateOnly, periodBounds, periodOf, shiftPeriod, todayInBusinessTz } from "../../../../../utils/dateUtils";
 import { PAYMENT_ACCOUNT_CATEGORY } from "../../../variable_general/services/shared/payment_account.service";
 import { CASH_ACCOUNT_KEY, CASH_ACCOUNT_NAME, CashOpeningAccount, CashOpeningResponse } from "../../types/cash_closing.types";
@@ -83,8 +83,8 @@ export async function getCashOpening(companyId: number, requestedStartPeriod?: s
         payment_account_id: key === CASH_ACCOUNT_KEY ? null : key,
         name: key === CASH_ACCOUNT_KEY ? CASH_ACCOUNT_NAME : (account?.name ?? opening?.name ?? flow?.name ?? "Cuenta"),
         active: key === CASH_ACCOUNT_KEY || (account?.active ?? false),
-        amount: opening ? fromCents(opening.cents) : null,
-        history_amount: fromCents(flowNetCents(flow)),
+        amount: opening ? fromMoneyUnits(opening.cents) : null,
+        history_amount: fromMoneyUnits(flowNetCents(flow)),
       };
     })
     .sort((a, b) => {

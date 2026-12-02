@@ -14,13 +14,15 @@ import {
   toDateOnlyString,
   utcToBusinessParts,
 } from "../../../../../utils/dateUtils";
-import { roundMoney } from "../../../../../utils/numbers";
+import { DEFAULT_MONEY_SCALE, MAX_MONEY_SCALE, MoneyScale, roundMoney } from "../../../../../utils/numbers";
 import { LoanModel } from "../../model/loan.model";
 import { LoanDto, LoanPaymentDto, LoanStatus } from "../../types/loan.types";
 
 // Interés simple, una sola vez sobre el capital (decisión del usuario):
-// 1000 al 10% -> 100 de interés, se cobran 1100 en total.
-export const computeInterest = (principal: number, ratePercent: number): number => roundMoney((principal * ratePercent) / 100);
+// 1000 al 10% -> 100 de interés, se cobran 1100 en total. Redondeado a los
+// decimales de la empresa (02-dic, "Montos con 4 decimales").
+export const computeInterest = (principal: number, ratePercent: number, scale: MoneyScale = DEFAULT_MONEY_SCALE): number =>
+  roundMoney((principal * ratePercent) / 100, scale);
 
 /**
  * Reparte un cobro en capital e interés EN PROPORCIÓN al total del préstamo
@@ -34,18 +36,21 @@ export const splitPayment = ({
   interestAmount,
   paidSoFar,
   interestSoFar,
+  scale = DEFAULT_MONEY_SCALE,
 }: {
   amount: number;
   totalDue: number;
   interestAmount: number;
   paidSoFar: number;
   interestSoFar: number;
+  // Decimales de la empresa (02-dic, "Montos con 4 decimales").
+  scale?: MoneyScale;
 }): { principal_part: number; interest_part: number } => {
-  const remainingInterest = roundMoney(interestAmount - interestSoFar);
-  const closesLoan = roundMoney(totalDue - paidSoFar - amount) === 0;
-  const proportional = totalDue > 0 ? roundMoney((amount * interestAmount) / totalDue) : 0;
+  const remainingInterest = roundMoney(interestAmount - interestSoFar, scale);
+  const closesLoan = roundMoney(totalDue - paidSoFar - amount, scale) === 0;
+  const proportional = totalDue > 0 ? roundMoney((amount * interestAmount) / totalDue, scale) : 0;
   const interest = closesLoan ? remainingInterest : Math.min(Math.max(proportional, 0), remainingInterest, amount);
-  return { interest_part: roundMoney(interest), principal_part: roundMoney(amount - interest) };
+  return { interest_part: roundMoney(interest, scale), principal_part: roundMoney(amount - interest, scale) };
 };
 
 export const loanStatusOf = (loan: { active: boolean; balance: number; due_date: string | null }): LoanStatus => {
@@ -101,10 +106,11 @@ export const LOAN_SELECT_SQL = `
 
 export const toLoanDto = (row: LoanRow): LoanDto => {
   const totalDue = Number(row.total_due);
-  const paid = roundMoney(Number(row.paid_amount));
+  // Sumas a S/ 0.0001: igual para empresas de 2 decimales (02-dic).
+  const paid = roundMoney(Number(row.paid_amount), MAX_MONEY_SCALE);
   const active = Number(row.active) === 1 || row.active === true;
   const dueDate = row.due_date ? toDateOnlyString(row.due_date) : null;
-  const balance = roundMoney(totalDue - paid);
+  const balance = roundMoney(totalDue - paid, MAX_MONEY_SCALE);
   return {
     id: Number(row.id),
     company_id: Number(row.company_id),
@@ -117,7 +123,7 @@ export const toLoanDto = (row: LoanRow): LoanDto => {
     interest_amount: Number(row.interest_amount),
     total_due: totalDue,
     paid_amount: paid,
-    paid_interest: roundMoney(Number(row.paid_interest)),
+    paid_interest: roundMoney(Number(row.paid_interest), MAX_MONEY_SCALE),
     payments_count: Number(row.payments_count),
     balance,
     status: loanStatusOf({ active, balance, due_date: dueDate }),

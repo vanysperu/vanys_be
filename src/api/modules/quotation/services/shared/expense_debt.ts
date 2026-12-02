@@ -1,7 +1,7 @@
 import { Transaction } from "sequelize";
 import { DataBase } from "../../../../../database";
 import { nowUtc } from "../../../../../utils/dateUtils";
-import { toCents } from "../../../../../core/utils/money";
+import { toMoneyUnits } from "../../../../../core/utils/money";
 import { AppError } from "../../../../../core/errors/AppError";
 import { EmployeeDebtModel } from "../../../employee_debt/model/employee_debt.model";
 import { debtBelowReimbursedError } from "../../../employee_debt/services/shared/funded_debt";
@@ -35,17 +35,17 @@ export const assertExpenseDebtAllowsChange = async (
   transaction: Transaction
 ): Promise<void> => {
   const liveDebt = liveDebtOf(debt);
-  const paidCents = liveDebt ? toCents(liveDebt.paid_amount) : 0;
+  const paidCents = liveDebt ? toMoneyUnits(liveDebt.paid_amount) : 0;
   if (!liveDebt || paidCents === 0) return;
   if (next.funding_source === "company") throw await debtReimbursedError(liveDebt, transaction, EXPENSE_SUBJECT);
   if (next.paid_by_user_id !== previous.paid_by_user_id) throw await debtReimbursedError(liveDebt, transaction, EXPENSE_SUBJECT);
-  if (toCents(next.amount) < paidCents) throw debtBelowReimbursedError(liveDebt);
+  if (toMoneyUnits(next.amount) < paidCents) throw debtBelowReimbursedError(liveDebt);
 };
 
 // Anular un gasto ya repuesto dejaría plata pagada sin gasto que la justifique.
 export const assertExpenseDebtNotReimbursed = async (debt: EmployeeDebtModel | null, transaction: Transaction): Promise<void> => {
   const liveDebt = liveDebtOf(debt);
-  if (liveDebt && toCents(liveDebt.paid_amount) > 0) throw await debtReimbursedError(liveDebt, transaction, EXPENSE_SUBJECT);
+  if (liveDebt && toMoneyUnits(liveDebt.paid_amount) > 0) throw await debtReimbursedError(liveDebt, transaction, EXPENSE_SUBJECT);
 };
 
 /**

@@ -5,6 +5,7 @@ import { periodBounds, periodOf, todayInBusinessTz } from "../../../../../utils/
 import {
   getPeriodFinances,
   igvInsideAmount,
+  igvScaleOf,
   IGV_GENERAL_EXPENSES_SQL,
   IGV_PURCHASES_FROM_SQL,
   IGV_PURCHASES_THIRD_PARTY_WHERE_SQL,
@@ -14,6 +15,7 @@ import {
   IGV_SALES_THIRD_PARTY_WHERE_SQL,
   IGV_SALES_WHERE_SQL,
 } from "../shared/period_finance";
+import { MoneyScale, roundMoney } from "../../../../../utils/numbers";
 
 // "¿Cómo se llegó al IGV a pagar?" (pedido del usuario, 21-nov): el detalle,
 // línea por línea, de lo que suma el IGV de un mes en Caja — los cobros con su
@@ -114,10 +116,15 @@ interface PurchaseRow {
   general_expense: number;
 }
 
-const toLine = (amount: number, igv: number) => ({ amount: toMoney(amount), igv: toMoney(igv), base: toMoney(amount - igv) });
+// El IGV y la base (divisiones) van con los decimales de la empresa (02-dic).
+const toLine = (amount: number, igv: number, scale: MoneyScale) => ({
+  amount: toMoney(amount),
+  igv: roundMoney(igv, scale),
+  base: roundMoney(amount - igv, scale),
+});
 
 // Una fila por factura: sus compras del mes (pueden ser de varias cotizaciones).
-function groupPurchasesByInvoice(rows: PurchaseRow[], rates: Map<number, number>): IgvPurchaseLine[] {
+function groupPurchasesByInvoice(rows: PurchaseRow[], rates: Map<number, number>, scale: MoneyScale): IgvPurchaseLine[] {
   const byInvoice = new Map<number, { row: PurchaseRow; amount: number; igv: number; products: Set<string>; quotations: Set<number> }>();
   for (const row of rows) {
     const amount = Number(row.amount ?? 0);
@@ -138,7 +145,7 @@ function groupPurchasesByInvoice(rows: PurchaseRow[], rates: Map<number, number>
     products: [...products],
     quotation_ids: [...quotations],
     general_expense: Number(row.general_expense) === 1,
-    ...toLine(amount, igv),
+    ...toLine(amount, igv, scale),
   }));
 }
 
@@ -233,6 +240,7 @@ export async function getIgvBreakdownService(scope: StatisticsScope, period?: st
   ];
   const rates = new Map(await Promise.all(companyIds.map(async (id) => [id, await getIgvRate(id)] as const)));
   const igvRate = scope.companyId ? await getIgvRate(scope.companyId) : null;
+  const scale = await igvScaleOf(scope);
 
   const sales: IgvSaleLine[] = keptSales.map((row) => ({
     payment_id: Number(row.payment_id),
@@ -240,7 +248,7 @@ export async function getIgvBreakdownService(scope: StatisticsScope, period?: st
     quotation_id: Number(row.quotation_id),
     client_name: row.client_name ?? "—",
     invoice_issued: Number(row.invoice_issued) === 1,
-    ...toLine(Number(row.amount ?? 0), Number(row.igv ?? 0)),
+    ...toLine(Number(row.amount ?? 0), Number(row.igv ?? 0), scale),
   }));
 
   return {
@@ -253,7 +261,7 @@ export async function getIgvBreakdownService(scope: StatisticsScope, period?: st
       truncated: salesTruncated,
     },
     purchases: {
-      lines: groupPurchasesByInvoice(keptPurchases, rates),
+      lines: groupPurchasesByInvoice(keptPurchases, rates, scale),
       total_amount: toMoney(keptPurchases.reduce((sum, row) => sum + Number(row.amount ?? 0), 0)),
       total_igv: finance?.igv_purchases ?? 0,
       truncated: purchasesTruncated,
@@ -263,13 +271,14 @@ export async function getIgvBreakdownService(scope: StatisticsScope, period?: st
     third_party: {
       accounts: thirdPartyAccounts.map((row) => row.name ?? "Cuenta"),
       sales_amount: toMoney(thirdPartySales[0]?.amount),
-      sales_igv: toMoney(thirdPartySales[0]?.igv),
+      sales_igv: roundMoney(Number(thirdPartySales[0]?.igv ?? 0), scale),
       purchases_amount: toMoney(thirdPartyPurchases.reduce((sum, row) => sum + Number(row.amount ?? 0), 0)),
-      purchases_igv: toMoney(
+      purchases_igv: roundMoney(
         thirdPartyPurchases.reduce(
           (sum, row) => sum + igvInsideAmount(Number(row.amount ?? 0), rates.get(Number(row.company_id)) ?? 0),
           0
-        )
+        ),
+        scale
       ),
     },
   };

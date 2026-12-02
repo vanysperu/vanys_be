@@ -797,6 +797,49 @@ Validación:
 - E2E completo 64/64 con el paso nuevo 05b (vigencia a 7 días + aviso, se confirma y persiste).
 - `tsc` y oxlint de los dos repos sin errores nuevos.
 
+## Montos con 4 decimales por empresa — 02-dic (rama `feature/montos-4-decimales`, sobre `feature/vigencia-cotizaciones`)
+
+Pedido del usuario: "que a las empresas les podamos dejar ingresar y trabajar a 4 decimales, pero que sea algo que se
+le habilite a la empresa". Alcance elegido por el usuario: **todo el dinero** (se le advirtió que bancos y SUNAT
+trabajan en céntimos).
+
+- Funcionalidad nueva **"Montos con 4 decimales"** (`four_decimals`) en Empresas → Funcionalidades (solo el Super
+  Administrador). Sin ella, la empresa sigue exactamente igual (2 decimales).
+- Migración `20261202100000`: las 45 columnas de dinero pasan de 2 a 4 decimales con las mismas cifras enteras
+  (`DECIMAL(10,2)` → `(12,4)`, `(12,2)` → `(14,4)`, `(14,2)` → `(16,4)`); `loan.interest_rate` queda en (6,2) (es un %).
+  Lee la definición de cada columna (nulo y default) de information_schema: sirve en MySQL 8 y MariaDB 11. Probada
+  arriba, abajo y arriba en `grulla_s2_dev`.
+- Backend:
+  - `core/money/company_money_scale.ts`: `getCompanyMoneyScale` (caché de 30 s, se limpia al cambiar la
+    funcionalidad) y `assertMoneyScale` (400 `MONEY_DECIMALS`).
+  - `roundMoney(x, scale)`.
+  - Los validadores de dinero usan los decimales de la empresa de quien escribe; el Super Administrador escribe
+    con 4 y cada service revisa la empresa sobre la que actúa.
+  - Lo que se calcula (IGV, descuentos, interés y reparto de préstamos, ganancia, IGV estimado de Caja, adelanto de
+    práctica) se redondea con los decimales de la empresa.
+  - Las sumas y comparaciones en unidades enteras pasan a S/ 0.0001 para todas: con montos de 2 decimales el
+    resultado es idéntico.
+  - El PDF, el correo, la vista pública y el Excel usan los decimales de la empresa (Excel con varias empresas:
+    de 2 a 4 según el monto).
+  - Los textos del historial muestran 2 decimales, o hasta 4 si el monto los tiene.
+- Frontend:
+  - `lib/money.ts` fija la precisión de la sesión al cargar /access/me (Shell):
+    - empresa: sus decimales;
+    - Super Administrador: escribe con 4 y ve de 2 a 4.
+  - Todos los formatos, esquemas y cálculos la leen.
+  - `useCompanyMoneyScale` usa la empresa de la cotización cuando la ve el Super Administrador.
+  - El reparto del IGV por producto usa BigInt (con 4 decimales, los enteros de JS no alcanzaban).
+- Una empresa de 2 decimales que manda 3 en un precio del catálogo o en el precio libre de la cotización ahora
+  recibe "admite como máximo 2 decimales" (antes MySQL lo redondeaba en silencio). La carga masiva por API
+  (`public_product`) sigue redondeando, como antes.
+
+Validación:
+- jest nuevo `money-four-decimals.test.ts` 6/6. Suite completa: 84 suites, 750 pruebas en verde (1 omitida por
+  diseño), en una instancia aparte (4762) sobre `grulla_s2_dev`, con un administrador desechable en vez de admin.qa.
+- E2E nuevo `e2e/full/cuatro-decimales.spec.ts` 2/2 (vista previa, detalle, catálogo y Caja a 4 decimales) y el
+  recorrido completo de siempre 64/64 (empresas de 2 decimales sin cambios).
+- `tsc` y oxlint de los dos repos sin errores nuevos.
+
 ## Para revisar con el usuario
 
 - Motivos por caso (confirmar con el contador): la precarga usa 01 desde una cotización y 04 desde

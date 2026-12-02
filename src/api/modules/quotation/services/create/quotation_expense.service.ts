@@ -11,6 +11,8 @@ import { assertEmployeeAvailable } from "../../../employee_debt/services/shared/
 import { userDisplayName } from "../../../purchase_order/services/shared/purchase_lock.service";
 import { FundingSource } from "../../../purchase_order/model/purchase_order_item_purchase.model";
 import { syncExpenseDebt } from "../shared/expense_debt";
+import { formatSoles } from "../../../../../core/utils/money";
+import { assertMoneyScale, getCompanyMoneyScale } from "../../../../../core/money/company_money_scale";
 
 export interface CreateQuotationExpenseInput {
   description: string;
@@ -73,6 +75,8 @@ const createQuotationExpense = async ({
       transaction: t,
     });
     if (!quotation) throw new Error("La cotización no existe");
+    // Decimales de la empresa (02-dic, "Montos con 4 decimales").
+    assertMoneyScale(await getCompanyMoneyScale(quotation.company_id, t), [{ value: input.amount, label: "El monto" }]);
     if (fundingSource === "employee") await assertEmployeeAvailable(paidByUserId, quotation.company_id, t);
     await assertCashPeriodOpen({
       companyId: quotation.company_id,
@@ -118,7 +122,7 @@ const createQuotationExpense = async ({
     await logQuotationEvent({
       quotationId,
       action: "expense_added",
-      description: `Gasto registrado: "${truncateForTimeline(input.description)}" por S/ ${Number(input.amount).toFixed(2)}${paidByNote}`,
+      description: `Gasto registrado: "${truncateForTimeline(input.description)}" por ${formatSoles(Number(input.amount))}${paidByNote}`,
       actorId: createdBy,
       transaction: t,
     });

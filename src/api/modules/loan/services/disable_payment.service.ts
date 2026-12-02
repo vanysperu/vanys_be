@@ -6,6 +6,7 @@ import { createLogService } from "../../logs/services/create/log.services";
 import { LogAction } from "../../logs/model/log.model";
 import { LoanDto } from "../types/loan.types";
 import { assertLoanDateOpen, assertLoanWritable, loadLoanDto, loadReadableLoan } from "./shared/loan_shared";
+import { formatSoles } from "../../../../core/utils/money";
 
 /**
  * Anula un cobro mal registrado (soft, active = false; de una sola vía: si
@@ -30,7 +31,7 @@ export async function disableLoanPaymentService(paymentId: number, user: IToken)
         user_id: user.userId,
         action: LogAction.DISABLE,
         module: "loan",
-        description: `Anuló el cobro #${paymentId} (S/ ${Number(payment.amount).toFixed(2)}) del préstamo #${loan.id}`,
+        description: `Anuló el cobro #${paymentId} (${formatSoles(Number(payment.amount))}) del préstamo #${loan.id}`,
         company_id: Number(loan.company_id),
       },
       transaction

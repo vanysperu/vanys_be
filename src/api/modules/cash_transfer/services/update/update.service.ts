@@ -15,6 +15,7 @@ import {
   loadTransferItem,
   lockTransferInScope,
 } from "../shared/transfer_shared";
+import { assertMoneyScale, getCompanyMoneyScale } from "../../../../../core/money/company_money_scale";
 
 interface TransferValues {
   amount: number;
@@ -60,13 +61,19 @@ const resolveAccount = async (
   return resolvePaymentAccountId({ accountId: requested, companyId, required: false, transaction });
 };
 
+// Monto nuevo con los decimales de la empresa (02-dic, "Montos con 4 decimales").
+const scaledAmount = async (amount: number, companyId: number, transaction: Transaction): Promise<number> => {
+  assertMoneyScale(await getCompanyMoneyScale(companyId, transaction), [{ value: amount, label: "El monto" }]);
+  return toMoneyValue(amount);
+};
+
 const nextValuesOf = async (
   previous: TransferValues,
   changes: UpdateCashTransferChanges,
   companyId: number,
   transaction: Transaction
 ): Promise<TransferValues> => ({
-  amount: changes.amount === undefined ? previous.amount : toMoneyValue(changes.amount),
+  amount: changes.amount === undefined ? previous.amount : await scaledAmount(changes.amount, companyId, transaction),
   occurred_at: changes.occurred_at ?? previous.occurred_at,
   from_payment_account_id: await resolveAccount(
     changes.from_payment_account_id,
